@@ -4,18 +4,34 @@ function gastos_compras_resumo(PDO $pdo, int $idUtilizador, string $periodo): ar
     $agrupamento = $periodo === 'semanal'
         ? 'YEARWEEK(DataCriacao, 3)'
         : 'YEAR(DataCriacao), MONTH(DataCriacao)';
+    $periodoAnterior = $periodo === 'semanal'
+        ? 'YEARWEEK(DataCriacao, 3) < YEARWEEK(CURDATE(), 3)'
+        : 'DataCriacao < DATE_FORMAT(CURDATE(), \'%Y-%m-01\')';
+    $periodoAtual = $periodo === 'semanal'
+        ? 'YEARWEEK(DataCriacao, 3) = YEARWEEK(CURDATE(), 3)'
+        : 'YEAR(DataCriacao) = YEAR(CURDATE()) AND MONTH(DataCriacao) = MONTH(CURDATE())';
 
     $stmt = $pdo->prepare(
-        'SELECT COALESCE(AVG(periodos.Total), 0)
+        'SELECT COALESCE(AVG(periodos.Total), 0) AS Media, COUNT(*) AS TotalPeriodos
          FROM (
              SELECT SUM(Total) AS Total
              FROM encomenda
              WHERE IDUtilizador = ? AND EstadoPagamento = \'pago\' AND Estado = \'entregue\'
+               AND ' . $periodoAnterior . '
              GROUP BY ' . $agrupamento . '
          ) AS periodos'
     );
     $stmt->execute([$idUtilizador]);
-    $media = (float) $stmt->fetchColumn();
+    $comparacao = $stmt->fetch();
+
+    $stmt = $pdo->prepare(
+        'SELECT COALESCE(SUM(Total), 0)
+         FROM encomenda
+         WHERE IDUtilizador = ? AND EstadoPagamento = \'pago\' AND Estado = \'entregue\'
+           AND ' . $periodoAtual
+    );
+    $stmt->execute([$idUtilizador]);
+    $totalPeriodoAtual = (float) $stmt->fetchColumn();
 
     $stmt = $pdo->prepare(
         'SELECT COALESCE(SUM(Total), 0) AS TotalGasto, COUNT(*) AS TotalCompras
@@ -35,7 +51,9 @@ function gastos_compras_resumo(PDO $pdo, int $idUtilizador, string $periodo): ar
     $stmt->execute([$idUtilizador]);
 
     return [
-        'media' => $media,
+        'media' => (float) $comparacao['Media'],
+        'periodos_comparacao' => (int) $comparacao['TotalPeriodos'],
+        'total_periodo_atual' => $totalPeriodoAtual,
         'total' => (float) $totais['TotalGasto'],
         'compras' => (int) $totais['TotalCompras'],
         'recentes' => $stmt->fetchAll(),

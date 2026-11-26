@@ -571,7 +571,7 @@ $desde = $u['DataCriacao'] ? date('d/m/Y', strtotime($u['DataCriacao'])) : '';
     <!-- ===== Gastos ===== -->
     <section class="account-card" id="gastos">
       <h2>Os meus gastos</h2>
-      <p>Acompanhe o total das compras e a média dos períodos em que fez compras.</p>
+      <p>Compare os gastos deste período com a média dos períodos anteriores, considerando compras pagas e entregues.</p>
 
       <form class="gastos-periodo" method="get" action="perfil.php#gastos" aria-label="Período da média de gastos">
         <button type="submit" name="periodo" value="mensal" class="<?= $periodoGastos === 'mensal' ? 'ativo' : '' ?>" aria-pressed="<?= $periodoGastos === 'mensal' ? 'true' : 'false' ?>">Ver média mensal</button>
@@ -583,7 +583,7 @@ $desde = $u['DataCriacao'] ? date('d/m/Y', strtotime($u['DataCriacao'])) : '';
 
       <div class="gastos-resumo">
         <div>
-          <span>Média <?= $periodoGastos === 'mensal' ? 'mensal' : 'semanal' ?></span>
+          <span>Média <?= $periodoGastos === 'mensal' ? 'mensal' : 'semanal' ?> anterior</span>
           <strong><?= number_format($resumoGastos['media'], 2, ',', '.') ?> €</strong>
         </div>
         <div>
@@ -595,6 +595,25 @@ $desde = $u['DataCriacao'] ? date('d/m/Y', strtotime($u['DataCriacao'])) : '';
           <strong><?= $resumoGastos['compras'] ?></strong>
         </div>
       </div>
+
+      <?php if ($resumoGastos['periodos_comparacao'] === 0): ?>
+        <div class="alert alert-aviso" role="status">
+          Ainda não há períodos anteriores com compras pagas e entregues para calcular uma média de comparação.
+        </div>
+      <?php elseif ($resumoGastos['total_periodo_atual'] > $resumoGastos['media']): ?>
+        <div class="alert alert-aviso" role="status">
+          Os gastos de <?= $periodoGastos === 'mensal' ? 'este mês' : 'esta semana' ?> já ultrapassaram a média dos períodos anteriores:
+          <?= number_format($resumoGastos['total_periodo_atual'], 2, ',', '.') ?> €
+          (<?= number_format($resumoGastos['total_periodo_atual'] - $resumoGastos['media'], 2, ',', '.') ?> €
+          acima da média de <?= number_format($resumoGastos['media'], 2, ',', '.') ?> €).
+        </div>
+      <?php else: ?>
+        <div class="alert alert-ok" role="status">
+          Os gastos de <?= $periodoGastos === 'mensal' ? 'este mês' : 'esta semana' ?> ainda não ultrapassaram a média dos períodos anteriores.
+          Total atual: <?= number_format($resumoGastos['total_periodo_atual'], 2, ',', '.') ?> €;
+          média: <?= number_format($resumoGastos['media'], 2, ',', '.') ?> €.
+        </div>
+      <?php endif; ?>
 
       <?php if ($resumoGastos['recentes']): ?>
         <h3>Compras recentes</h3>
