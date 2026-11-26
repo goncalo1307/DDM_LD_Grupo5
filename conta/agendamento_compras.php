@@ -60,6 +60,28 @@ function agendamentos_compras_preparar(PDO $pdo): void {
         );
     }
 
+    $stmt = $pdo->query("SHOW COLUMNS FROM Encomenda LIKE 'IDAgendamento'");
+    if (!$stmt->fetch()) {
+        $pdo->exec(
+            'ALTER TABLE Encomenda
+             ADD IDAgendamento INT UNSIGNED DEFAULT NULL,
+             ADD NumeroCompraAgendada TINYINT UNSIGNED DEFAULT NULL,
+             ADD INDEX idx_encomenda_agendamento (IDAgendamento),
+             ADD CONSTRAINT fk_encomenda_agendamento
+                 FOREIGN KEY (IDAgendamento) REFERENCES AgendamentoCompra (IDAgendamento)
+                 ON DELETE SET NULL ON UPDATE CASCADE'
+        );
+    }
+
+    $pdo->exec(
+        'UPDATE Encomenda e
+         INNER JOIN AgendamentoCompra a
+             ON BINARY a.NumeroUltimaEncomenda = BINARY e.NumeroEncomenda
+         SET e.IDAgendamento = a.IDAgendamento,
+             e.NumeroCompraAgendada = a.ComprasDesdeConfirmacao
+         WHERE e.IDAgendamento IS NULL'
+    );
+
     $preparada = true;
 }
 
@@ -167,13 +189,15 @@ function agendamento_criar_encomenda(PDO $pdo, array $agendamento, array $previs
     }
 
     $numeroEncomenda = 'OC-' . date('Y') . '-' . strtoupper(bin2hex(random_bytes(6)));
+    $numeroCompraAgendada = (int) $agendamento['ComprasDesdeConfirmacao'] + 1;
     $pdo->prepare(
         'INSERT INTO Encomenda
             (NumeroEncomenda, IDUtilizador, Estado, EntregaNome, EntregaTelemovel,
              EntregaMorada, EntregaCodigoPostal, EntregaLocalidade, EntregaConcelhoRegiao,
              EntregaDistrito, EntregaPais, NifFatura, Subtotal, CustoEnvio, Total,
-             MetodoPagamento, EstadoPagamento, DataPagamento, NotasCliente, DataEntregaPrevista)
-         VALUES (?, ?, \'pedido\', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, \'pendente\', NULL, ?, ?)'
+             MetodoPagamento, EstadoPagamento, DataPagamento, NotasCliente, DataEntregaPrevista,
+             IDAgendamento, NumeroCompraAgendada)
+         VALUES (?, ?, \'pedido\', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, \'pendente\', NULL, ?, ?, ?, ?)'
     )->execute([
         $numeroEncomenda,
         (int) $agendamento['IDUtilizador'],
@@ -192,6 +216,8 @@ function agendamento_criar_encomenda(PDO $pdo, array $agendamento, array $previs
         $agendamento['MetodoPagamento'],
         'Encomenda recorrente confirmada pelo cliente; pagamento por confirmar.',
         $dataEntrega,
+        (int) $agendamento['IDAgendamento'],
+        $numeroCompraAgendada,
     ]);
     $idEncomenda = (int) $pdo->lastInsertId();
 
