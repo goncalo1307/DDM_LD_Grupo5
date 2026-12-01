@@ -11,6 +11,7 @@ if (empty($_SESSION['utilizador_id'])) {
     exit;
 }
 
+gastos_limite_preparar($pdo);
 $id = (int) $_SESSION['utilizador_id'];
 
 // Carrega o utilizador (se a conta foi desativada/apagada, termina sessão)
@@ -73,11 +74,25 @@ foreach ($agendamentosUtilizador as $agendamentoUtilizador) {
 
 $periodoGastos = isset($_GET['periodo']) && $_GET['periodo'] === 'semanal' ? 'semanal' : 'mensal';
 if (isset($_GET['exportar_gastos']) && $_GET['exportar_gastos'] === '1') {
-    $periodosGastos = gastos_compras_periodos($pdo, $id, $periodoGastos);
+    $intervaloExportacao = gastos_intervalo_anterior($periodoGastos);
+    $periodosGastos = gastos_compras_periodos(
+        $pdo,
+        $id,
+        $periodoGastos,
+        $intervaloExportacao['inicio'],
+        $intervaloExportacao['fim']
+    );
+    $detalhesGastos = gastos_compras_detalhe(
+        $pdo,
+        $id,
+        $periodoGastos,
+        $intervaloExportacao['inicio'],
+        $intervaloExportacao['fim']
+    );
     $nomePeriodo = $periodoGastos === 'semanal' ? 'semanais' : 'mensais';
 
     header('Content-Type: text/csv; charset=UTF-8');
-    header('Content-Disposition: attachment; filename="gastos-' . $nomePeriodo . '.csv"');
+    header('Content-Disposition: attachment; filename="gastos-' . $nomePeriodo . '-detalhados.csv"');
 
     $ficheiro = fopen('php://output', 'w');
     if ($ficheiro === false) {
@@ -85,13 +100,66 @@ if (isset($_GET['exportar_gastos']) && $_GET['exportar_gastos'] === '1') {
     }
 
     fwrite($ficheiro, "\xEF\xBB\xBF");
-    fputcsv($ficheiro, ['Período', 'Total gasto (€)', 'Número de compras']);
+    fputcsv($ficheiro, [
+        'Tipo de registo',
+        'Período',
+        'Número de compras no período',
+        'Total gasto no período (€)',
+        'Referência',
+        'Data da encomenda',
+        'Data do pagamento',
+        'Estado da encomenda',
+        'Estado do pagamento',
+        'Método de pagamento',
+        'Entrega prevista',
+        'Data da entrega',
+        'Subtotal (€)',
+        'Portes (€)',
+        'Total da encomenda (€)',
+        'SKU',
+        'Produto',
+        'Quantidade',
+        'Preço unitário (€)',
+        'IVA (%)',
+        'Total da linha (€)',
+    ], ';', '"', '\\');
     foreach ($periodosGastos as $periodoGasto) {
-        fputcsv($ficheiro, [
+        $linhaResumo = [
+            'Resumo',
             $periodoGasto['Periodo'],
-            number_format((float) $periodoGasto['TotalGasto'], 2, '.', ''),
             (int) $periodoGasto['TotalCompras'],
-        ]);
+            number_format((float) $periodoGasto['TotalGasto'], 2, '.', ''),
+        ];
+        fputcsv($ficheiro, array_pad($linhaResumo, 21, ''), ';', '"', '\\');
+    }
+    foreach ($detalhesGastos as $detalhe) {
+        fputcsv($ficheiro, [
+            'Artigo',
+            $detalhe['Periodo'],
+            '',
+            '',
+            gastos_csv_texto_seguro((string) $detalhe['NumeroEncomenda']),
+            $detalhe['DataCriacao'],
+            $detalhe['DataPagamento'] ?? '',
+            $detalhe['Estado'],
+            $detalhe['EstadoPagamento'],
+            $detalhe['MetodoPagamento'],
+            $detalhe['DataEntregaPrevista'] ?? '',
+            $detalhe['DataEntrega'] ?? '',
+            number_format((float) $detalhe['Subtotal'], 2, '.', ''),
+            number_format((float) $detalhe['CustoEnvio'], 2, '.', ''),
+            number_format((float) $detalhe['Total'], 2, '.', ''),
+            gastos_csv_texto_seguro((string) ($detalhe['SKU'] ?? '')),
+            gastos_csv_texto_seguro((string) ($detalhe['NomeProduto'] ?? '')),
+            $detalhe['Quantidade'] ?? '',
+            $detalhe['PrecoUnitario'] !== null
+                ? number_format((float) $detalhe['PrecoUnitario'], 2, '.', '')
+                : '',
+            $detalhe['TaxaIVA'] ?? '',
+            $detalhe['TotalLinha'] !== null
+                ? number_format((float) $detalhe['TotalLinha'], 2, '.', '')
+                : '',
+        ], ';', '"', '\\');
     }
     fclose($ficheiro);
     exit;
@@ -128,15 +196,41 @@ $mensagens = [
     'morada'          => 'Morada adicionada com sucesso.',
     'morada_default'  => 'Morada predefinida atualizada.',
     'morada_removida' => 'Morada removida.',
+    'limite_compra'   => 'Limite de despesa por encomenda atualizado.',
 ];
 $ok = $mensagens[$_GET['ok'] ?? ''] ?? '';
+$erroLimiteCompra = '';
+$limiteCompraForm = $u['LimiteCompra'] === null ? '' : (string) $u['LimiteCompra'];
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $acao = $_POST['acao'] ?? '';
 
     if (!csrf_valido()) {
-        $erros['dados'][] = 'Pedido inválido. Atualize a página e tente novamente.';
+        if ($acao === 'limite_compra') {
+            $erroLimiteCompra = 'Pedido inválido. Atualize a página e tente novamente.';
+        } else {
+            $erros['dados'][] = 'Pedido inválido. Atualize a página e tente novamente.';
+        }
         $acao = '';
+    }
+
+    if ($acao === 'limite_compra') {
+        $limiteSubmetido = isset($_POST['limite_compra']) && is_string($_POST['limite_compra'])
+            ? trim($_POST['limite_compra'])
+            : '';
+        $limiteCompraForm = $limiteSubmetido;
+        if ($limiteSubmetido !== '' && !preg_match('/^\d{1,8}(?:\.\d{1,2})?$/', $limiteSubmetido)) {
+            $erroLimiteCompra = 'Indique um valor entre 0 e 99 999 999,99 €, com no máximo duas casas decimais.';
+        } else {
+            $pdo->prepare(
+                'UPDATE Utilizador SET LimiteCompra = ?, DataAlterado = NOW() WHERE IDUtilizador = ?'
+            )->execute([
+                $limiteSubmetido !== '' ? number_format((float) $limiteSubmetido, 2, '.', '') : null,
+                $id,
+            ]);
+            header('Location: perfil.php?ok=limite_compra#gastos');
+            exit;
+        }
     }
 
     /* ---------- Editar dados pessoais ---------- */
@@ -484,6 +578,11 @@ $desde = $u['DataCriacao'] ? date('d/m/Y', strtotime($u['DataCriacao'])) : '';
               <?php if (in_array($agendamentoUtilizador['Estado'], ['aguardar_aprovacao', 'aguardar_confirmacao'], true)
                   && !empty($agendamentoUtilizador['UltimoResultado'])): ?>
                 <p class="order-card-items"><?= e($agendamentoUtilizador['UltimoResultado']) ?></p>
+              <?php elseif ($agendamentoUtilizador['Estado'] === 'ativo'
+                  && strpos((string) $agendamentoUtilizador['UltimoResultado'], 'criada automaticamente:') !== false): ?>
+                <p class="order-card-items">
+                  Última renovação: <?= e($agendamentoUtilizador['UltimoResultado']) ?>
+                </p>
               <?php endif; ?>
             </article>
           <?php endforeach; ?>
@@ -573,12 +672,25 @@ $desde = $u['DataCriacao'] ? date('d/m/Y', strtotime($u['DataCriacao'])) : '';
       <h2>Os meus gastos</h2>
       <p>Compare os gastos deste período com a média dos períodos anteriores, considerando compras pagas e entregues.</p>
 
+      <form class="gastos-limite" method="post" action="perfil.php#gastos">
+        <?= campo_csrf() ?>
+        <input type="hidden" name="acao" value="limite_compra">
+        <label for="limite-compra">Limite de despesa por encomenda (€)</label>
+        <p>O carrinho avisa quando o total ultrapassa este valor; as renovações agendadas acima do limite ficam pendentes da sua confirmação. Deixe vazio para desativar o limite.</p>
+        <input id="limite-compra" name="limite_compra" type="number" min="0" max="99999999.99"
+               step="0.01" value="<?= e($limiteCompraForm) ?>" placeholder="Ex.: 75.00">
+        <?php if ($erroLimiteCompra !== ''): ?>
+          <div class="alert alert-error" role="alert"><?= e($erroLimiteCompra) ?></div>
+        <?php endif; ?>
+        <button type="submit" class="btn-small btn-secondary">Guardar limite</button>
+      </form>
+
       <form class="gastos-periodo" method="get" action="perfil.php#gastos" aria-label="Período da média de gastos">
         <button type="submit" name="periodo" value="mensal" class="<?= $periodoGastos === 'mensal' ? 'ativo' : '' ?>" aria-pressed="<?= $periodoGastos === 'mensal' ? 'true' : 'false' ?>">Ver média mensal</button>
         <button type="submit" name="periodo" value="semanal" class="<?= $periodoGastos === 'semanal' ? 'ativo' : '' ?>" aria-pressed="<?= $periodoGastos === 'semanal' ? 'true' : 'false' ?>">Ver média semanal</button>
       </form>
       <a class="btn-small btn-secondary" href="perfil.php?periodo=<?= e($periodoGastos) ?>&amp;exportar_gastos=1#gastos">
-        Exportar gastos <?= $periodoGastos === 'mensal' ? 'mensais' : 'semanais' ?> (CSV)
+        Exportar gastos <?= $periodoGastos === 'mensal' ? 'do mês passado' : 'da semana passada' ?> (CSV)
       </a>
 
       <div class="gastos-resumo">

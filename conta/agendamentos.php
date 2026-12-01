@@ -8,8 +8,9 @@ if (empty($_SESSION['utilizador_id'])) {
     exit;
 }
 
+gastos_limite_preparar($pdo);
 $idUtilizador = (int) $_SESSION['utilizador_id'];
-$stmt = $pdo->prepare('SELECT Tipo, Ativo FROM Utilizador WHERE IDUtilizador = ? LIMIT 1');
+$stmt = $pdo->prepare('SELECT Tipo, Ativo, LimiteCompra FROM Utilizador WHERE IDUtilizador = ? LIMIT 1');
 $stmt->execute([$idUtilizador]);
 $utilizador = $stmt->fetch();
 if (!$utilizador || !(int) $utilizador['Ativo']) {
@@ -22,6 +23,7 @@ if ($utilizador['Tipo'] === 'funcionario') {
 }
 
 agendamentos_compras_preparar($pdo);
+$limiteCompra = $utilizador['LimiteCompra'] === null ? null : (float) $utilizador['LimiteCompra'];
 $erro = '';
 $frequencias = ['semanal', 'mensal'];
 $metodosPagamento = ['mbway', 'multibanco', 'cartao', 'paypal', 'pagamento_entrega'];
@@ -155,10 +157,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                                 . '. Pagamento pendente; não foi efetuada nenhuma cobrança.';
                             $pdo->prepare(
                                 'UPDATE AgendamentoCompra
-                                 SET ComprasDesdeConfirmacao = 1, DataProxima = ?,
+                                 SET ComprasDesdeConfirmacao = 1, HashUltimaAprovacao = ?, DataProxima = ?,
                                      NumeroUltimaEncomenda = ?, UltimoResultado = ?, DataUltimaExecucao = NOW()
                                  WHERE IDAgendamento = ?'
                             )->execute([
+                                $previsaoInicial['hash'],
                                 $proximaData,
                                 $numeroEncomenda,
                                 $mensagemEncomenda,
@@ -305,12 +308,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                             $pdo->prepare(
                                 'UPDATE AgendamentoCompra
                                  SET MetodoPagamento = ?, ComprasDesdeConfirmacao = ?,
-                                     DataProxima = ?, NumeroUltimaEncomenda = ?,
+                                     HashUltimaAprovacao = ?, DataProxima = ?, NumeroUltimaEncomenda = ?,
                                      UltimoResultado = ?, DataUltimaExecucao = NOW()
                                  WHERE IDAgendamento = ?'
                             )->execute([
                                 $metodoPagamento,
                                 $compras,
+                                $previsao['hash'],
                                 $proximaData,
                                 $numeroEncomenda,
                                 'Primeira encomenda ' . $numeroEncomenda
@@ -392,12 +396,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                             $pdo->prepare(
                                 'UPDATE AgendamentoCompra
                                  SET Estado = ?, ComprasDesdeConfirmacao = ?, DataProxima = ?,
+                                     HashUltimaAprovacao = ?,
                                      NumeroUltimaEncomenda = ?, UltimoResultado = ?, DataUltimaExecucao = NOW()
                                  WHERE IDAgendamento = ?'
                             )->execute([
                                 $estado,
                                 min(5, $compras),
                                 $proximaData,
+                                $previsao['hash'],
                                 $numeroEncomenda,
                                 $mensagemEncomenda,
                                 $idAgendamento,
@@ -585,7 +591,7 @@ $nomesEstado = [
     <div class="intro">
       <p class="eyebrow">A sua conta Cantinho</p>
       <h1>Compras agendadas</h1>
-      <p>A primeira encomenda fica disponível para processamento após criar o agendamento. As seguintes serão pedidas na frequência escolhida, com confirmação do conteúdo.</p>
+      <p>A primeira encomenda fica disponível após criar o agendamento. As seguintes são renovadas automaticamente quando artigos e preços continuam iguais e há stock; se algo mudar ou ultrapassar o seu limite, pedimos a sua confirmação.</p>
     </div>
 
     <?php if ($ok): ?><div class="alert alert-ok" role="status"><?= e($ok) ?></div><?php endif; ?>
@@ -595,7 +601,8 @@ $nomesEstado = [
       <section class="account-card schedule-create">
         <h2>Criar agendamento</h2>
         <form id="schedule-create-form" method="post" action="agendamentos.php"
-              class="schedule-form schedule-payment-confirmation-form" data-payment-method="">
+              class="schedule-form schedule-payment-confirmation-form" data-payment-method=""
+              data-purchase-limit="<?= $limiteCompra === null ? '' : number_format($limiteCompra, 2, '.', '') ?>">
           <input type="hidden" name="csrf" value="<?= e(csrf_token()) ?>">
           <input type="hidden" name="acao" value="criar">
           <label>
@@ -603,10 +610,16 @@ $nomesEstado = [
             <select name="id_lista" required>
               <option value="">Escolha uma lista</option>
               <?php foreach ($listas as $lista): ?>
-                <option value="<?= (int) $lista['IDListaCompra'] ?>" data-content-hash="<?= e($previsoesListas[(int) $lista['IDListaCompra']]['hash']) ?>"><?= e($lista['Nome']) ?></option>
+                <?php $previsaoLista = $previsoesListas[(int) $lista['IDListaCompra']]; ?>
+                <option value="<?= (int) $lista['IDListaCompra'] ?>"
+                        data-content-hash="<?= e($previsaoLista['hash']) ?>"
+                        data-total="<?= number_format((float) $previsaoLista['total'], 2, '.', '') ?>">
+                  <?= e($lista['Nome']) ?>
+                </option>
               <?php endforeach; ?>
             </select>
           </label>
+          <p class="alert alert-aviso" id="schedule-create-limit-warning" role="status" hidden></p>
           <a class="schedule-content-link" href="#conteudos-listas">Consultar o conteúdo e os preços das listas</a>
           <label>
             Frequência
@@ -744,6 +757,16 @@ $nomesEstado = [
                   && (int) $agendamento['ComprasDesdeConfirmacao'] === 0
                   && isset($previsoesListas[(int) $agendamento['IDListaCompra']])): ?>
                 <p>Ainda não existe uma primeira encomenda para este agendamento. Confirme a lista para a disponibilizar aos funcionários.</p>
+                <?php if (gastos_limite_excedido(
+                    (float) $previsoesListas[(int) $agendamento['IDListaCompra']]['total'],
+                    $limiteCompra
+                )): ?>
+                  <p class="alert alert-aviso" role="status">
+                    O total da primeira encomenda ultrapassa o seu limite de
+                    <?= number_format((float) $limiteCompra, 2, ',', '.') ?> €.
+                    Pode confirmar na mesma.
+                  </p>
+                <?php endif; ?>
                 <form method="post" action="agendamentos.php" class="schedule-form schedule-payment-confirmation-form"
                       data-payment-method="<?= e($agendamento['MetodoPagamento']) ?>">
                   <input type="hidden" name="csrf" value="<?= e(csrf_token()) ?>">
@@ -801,6 +824,13 @@ $nomesEstado = [
                       <span>Entrega</span><strong><?= $previsao['custo_envio'] > 0 ? number_format((float) $previsao['custo_envio'], 2, ',', '.') . ' €' : 'Grátis' ?></strong>
                       <span>Total</span><strong><?= number_format((float) $previsao['total'], 2, ',', '.') ?> €</strong>
                     </div>
+                    <?php if (gastos_limite_excedido((float) $previsao['total'], $limiteCompra)): ?>
+                      <p class="alert alert-aviso" role="status">
+                        Esta encomenda ultrapassa o seu limite de
+                        <?= number_format((float) $limiteCompra, 2, ',', '.') ?> €.
+                        Pode confirmar na mesma.
+                      </p>
+                    <?php endif; ?>
                   <?php else: ?>
                     <p class="schedule-unavailable">Esta lista não tem artigos. Atualize-a antes de confirmar.</p>
                   <?php endif; ?>
@@ -939,7 +969,7 @@ $nomesEstado = [
           </label>
         <?php endforeach; ?>
       </fieldset>
-      <p class="schedule-payment-dialog-note">As próximas encomendas continuarão a pedir a sua aprovação dos artigos.</p>
+      <p class="schedule-payment-dialog-note">As próximas encomendas são renovadas automaticamente se os artigos, quantidades e preços se mantiverem e o total ficar dentro do seu limite. Caso contrário, pediremos a sua confirmação.</p>
       <label class="schedule-content-confirmation">
         <input type="checkbox" id="schedule-content-confirmation">
         Confirmo que consultei o conteúdo e os preços atuais da lista selecionada.
@@ -978,6 +1008,7 @@ $nomesEstado = [
         }
 
         const listSelect = paymentForm.querySelector('select[name="id_lista"]');
+        const limitWarning = document.getElementById('schedule-create-limit-warning');
         const updateContentHash = () => {
           if (!listSelect) {
             return;
@@ -985,9 +1016,22 @@ $nomesEstado = [
           const option = listSelect.options[listSelect.selectedIndex];
           const hashField = paymentForm.querySelector('[name="hash_conteudo"]');
           hashField.value = option ? option.dataset.contentHash || '' : '';
+          if (limitWarning) {
+            const limitText = paymentForm.dataset.purchaseLimit;
+            const limit = limitText === '' ? null : Number(limitText);
+            const total = option && option.dataset.total ? Number(option.dataset.total) : null;
+            const excede = limit !== null && total !== null
+              && Number.isFinite(limit) && Number.isFinite(total)
+              && Math.round(total * 100) > Math.round(limit * 100);
+            limitWarning.hidden = !excede;
+            limitWarning.textContent = excede
+              ? `Aviso: o total da lista (${total.toFixed(2)} €) ultrapassa o seu limite (${limit.toFixed(2)} €). Pode continuar se assim o desejar.`
+              : '';
+          }
         };
         if (listSelect) {
           listSelect.addEventListener('change', updateContentHash);
+          updateContentHash();
         }
 
         paymentForm.addEventListener('submit', event => {

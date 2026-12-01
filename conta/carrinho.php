@@ -1,6 +1,7 @@
 <?php
 require __DIR__ . '/ligacao.php';
 require __DIR__ . '/../produto_imagens.php';
+require __DIR__ . '/gastos.php';
 require __DIR__ . '/listas_compras.php';
 require __DIR__ . '/agendamento_compras.php';
 $indicativosTelefone = require __DIR__ . '/indicativos.php';
@@ -10,7 +11,8 @@ if (empty($_SESSION['utilizador_id'])) {
     exit;
 }
 
-$stmt = $pdo->prepare('SELECT Tipo, Ativo FROM Utilizador WHERE IDUtilizador = ? LIMIT 1');
+gastos_limite_preparar($pdo);
+$stmt = $pdo->prepare('SELECT Tipo, Ativo, LimiteCompra FROM Utilizador WHERE IDUtilizador = ? LIMIT 1');
 $stmt->execute([(int) $_SESSION['utilizador_id']]);
 $utilizadorSessao = $stmt->fetch();
 if (!$utilizadorSessao || !(int) $utilizadorSessao['Ativo']) {
@@ -22,6 +24,9 @@ if ($utilizadorSessao['Tipo'] === 'funcionario') {
     exit;
 }
 
+$limiteCompra = $utilizadorSessao['LimiteCompra'] === null
+    ? null
+    : (float) $utilizadorSessao['LimiteCompra'];
 listas_compras_preparar($pdo);
 agendamentos_compras_preparar($pdo);
 $idUtilizador = (int) $_SESSION['utilizador_id'];
@@ -860,6 +865,7 @@ foreach ($itens as &$item) {
 unset($item);
 $custoEnvio = $subtotal > 35 ? 0.0 : 3.99;
 $totalCarrinho = round($subtotal + $custoEnvio, 2);
+$limiteCompraExcedido = gastos_limite_excedido($totalCarrinho, $limiteCompra);
 
 $mensagens = [
     'adicionado' => 'Produto adicionado ao carrinho.',
@@ -1062,6 +1068,12 @@ unset($_SESSION['lista_compra_flash']);
           <p><span>Subtotal</span><strong><?= number_format($subtotal, 2, ',', '.') ?> €</strong></p>
           <p><span>Entrega</span><strong><?= $custoEnvio > 0 ? number_format($custoEnvio, 2, ',', '.') . ' €' : 'Grátis' ?></strong></p>
           <p class="cart-summary-total"><span>Total</span><strong><?= number_format($totalCarrinho, 2, ',', '.') ?> €</strong></p>
+          <?php if ($limiteCompraExcedido): ?>
+            <div class="alert alert-aviso" role="status">
+              Esta compra ultrapassa o seu limite de <?= number_format((float) $limiteCompra, 2, ',', '.') ?> €.
+              O total é <?= number_format($totalCarrinho, 2, ',', '.') ?> €. Pode continuar se assim o desejar.
+            </div>
+          <?php endif; ?>
           <p class="cart-summary-note">
             <?= $subtotal > 35 ? 'Entrega gratuita aplicada.' : 'Entrega gratuita em compras superiores a 35 €.' ?>
             Os preços e o stock são confirmados ao finalizar.
@@ -1089,6 +1101,12 @@ unset($_SESSION['lista_compra_flash']);
         <section class="account-card checkout-card" id="checkout">
           <h2>Finalizar encomenda</h2>
           <p>Indique a morada de entrega e o método de pagamento pretendido.</p>
+          <?php if ($limiteCompraExcedido): ?>
+            <div class="alert alert-aviso" role="status">
+              Aviso: o total desta encomenda ultrapassa o limite que definiu.
+              A confirmação continua disponível.
+            </div>
+          <?php endif; ?>
 
           <form id="checkout-form" method="post" action="carrinho.php#checkout" class="checkout-form">
             <input type="hidden" name="csrf" value="<?= e(csrf_token()) ?>">
