@@ -91,7 +91,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         <div class="alert alert-error" role="alert"><?= e($erro) ?></div>
       <?php endif; ?>
       <form method="post" action="funcionario.php">
-        <input type="hidden" name="csrf" value="<?= e(csrf_token()) ?>">
+        <?= csrf_input() ?>
         <label for="funcionario-email">Email</label>
         <input id="funcionario-email" name="email" type="email" autocomplete="username"
                value="<?= e($email) ?>" required>

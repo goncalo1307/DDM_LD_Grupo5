@@ -3,7 +3,9 @@ require __DIR__ . '/conta/ligacao.php';
 require __DIR__ . '/conta/listas_compras.php';
 require __DIR__ . '/conta/agendamento_compras.php';
 require __DIR__ . '/produto_imagens.php';
+require_once __DIR__ . '/admin_helpers.php';
 
+// Autenticar e autorizar antes de carregar ou processar dados administrativos.
 if (empty($_SESSION['utilizador_id'])) {
     header('Location: conta/conta.php');
     exit;
@@ -40,6 +42,7 @@ if (!$utilizador || !(int) $utilizador['Ativo'] || (!$isAdmin && !$isFuncionario
 
 agendamentos_compras_preparar($pdo);
 
+// Inicializar o estado dos formulários e das mensagens do painel.
 $erro = '';
 $mensagem = '';
 $ficheirosUploadCriados = [];
@@ -81,6 +84,7 @@ $fornecedorEdicao = [
     'Notas' => '',
 ];
 
+// Processar as ações administrativas recebidas por POST.
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!csrf_valido()) {
         http_response_code(400);
@@ -600,6 +604,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
+// Preparar os dados e os valores dos formulários apresentados no painel.
 $mensagens = [
     'produto' => 'Produto guardado com sucesso.',
     'categoria' => 'Categoria guardada com sucesso.',
@@ -628,17 +633,21 @@ $paginaHistorico = isset($_GET['pagina_historico']) && is_string($_GET['pagina_h
     && ctype_digit($_GET['pagina_historico'])
     ? max(1, min((int) $_GET['pagina_historico'], $totalPaginasHistorico))
     : 1;
-$historicoEncomendas = $isAdmin
-    ? $pdo->query(
+$historicoEncomendas = [];
+if ($isAdmin) {
+    $stmt = $pdo->prepare(
         'SELECT h.IDHistorico, h.EstadoAnterior, h.EstadoNovo, h.Nota, h.DataAlteracao,
                 e.NumeroEncomenda, u.Nome AS NomeResponsavel
          FROM HistoricoEstadoEncomenda h
          INNER JOIN Encomenda e ON e.IDEncomenda = h.IDEncomenda
          LEFT JOIN Utilizador u ON u.IDUtilizador = h.IDUtilizador
          ORDER BY h.DataAlteracao DESC, h.IDHistorico DESC
-         LIMIT 15 OFFSET ' . (($paginaHistorico - 1) * 15)
-    )->fetchAll()
-    : [];
+         LIMIT 15 OFFSET ?'
+    );
+    $stmt->bindValue(1, ($paginaHistorico - 1) * 15, PDO::PARAM_INT);
+    $stmt->execute();
+    $historicoEncomendas = $stmt->fetchAll();
+}
 $totalFuncionarios = $isAdmin
     ? (int) $pdo->query("SELECT COUNT(*) FROM Utilizador WHERE Tipo = 'funcionario'")->fetchColumn()
     : 0;
@@ -651,7 +660,7 @@ $funcionarios = $isAdmin
     )->fetchAll()
     : [];
 $offsetEncomendas = ($paginaEncomendas - 1) * $encomendasPorPagina;
-$encomendas = $pdo->query(
+$stmt = $pdo->prepare(
     'SELECT e.IDEncomenda, e.NumeroEncomenda, e.IDAgendamento, e.NotasCliente,
             e.Estado, e.EstadoPagamento, e.MetodoPagamento,
             e.Total, e.DataCriacao, e.DataEntrega, e.EntregaNome, e.EntregaTelemovel,
@@ -665,8 +674,12 @@ $encomendas = $pdo->query(
      FROM Encomenda e
      INNER JOIN Utilizador u ON u.IDUtilizador = e.IDUtilizador
      ORDER BY e.DataCriacao DESC, e.IDEncomenda DESC
-     LIMIT ' . $encomendasPorPagina . ' OFFSET ' . $offsetEncomendas
-)->fetchAll();
+     LIMIT ? OFFSET ?'
+);
+$stmt->bindValue(1, $encomendasPorPagina, PDO::PARAM_INT);
+$stmt->bindValue(2, $offsetEncomendas, PDO::PARAM_INT);
+$stmt->execute();
+$encomendas = $stmt->fetchAll();
 $encomendasAgendadas = $pdo->query(
     'SELECT e.IDEncomenda, e.NumeroEncomenda, e.IDAgendamento, e.NumeroCompraAgendada,
             e.NotasCliente, e.Estado, e.EstadoPagamento, e.MetodoPagamento,
@@ -766,10 +779,13 @@ $stmt = $pdo->prepare(
      FROM Produto p
      LEFT JOIN Categoria c ON c.IDCategoria = p.IDCategoria'
     . $filtroProdutos
-    . ' ORDER BY p.Nome
-        LIMIT 10 OFFSET ' . (($paginaProdutos - 1) * 10)
+    . ' ORDER BY p.Nome LIMIT 10 OFFSET ?'
 );
-$stmt->execute($parametrosPesquisaProdutos);
+foreach ($parametrosPesquisaProdutos as $indice => $parametro) {
+    $stmt->bindValue($indice + 1, $parametro, PDO::PARAM_STR);
+}
+$stmt->bindValue(count($parametrosPesquisaProdutos) + 1, ($paginaProdutos - 1) * 10, PDO::PARAM_INT);
+$stmt->execute();
 $produtos = $stmt->fetchAll();
 
 $filtroFornecedores = '';
@@ -806,10 +822,13 @@ $stmt = $pdo->prepare(
             ) AS Produtos
      FROM Fornecedor f'
     . $filtroFornecedores
-    . ' ORDER BY f.Nome
-        LIMIT 10 OFFSET ' . (($paginaFornecedores - 1) * 10)
+    . ' ORDER BY f.Nome LIMIT 10 OFFSET ?'
 );
-$stmt->execute($parametrosPesquisaFornecedores);
+foreach ($parametrosPesquisaFornecedores as $indice => $parametro) {
+    $stmt->bindValue($indice + 1, $parametro, PDO::PARAM_STR);
+}
+$stmt->bindValue(count($parametrosPesquisaFornecedores) + 1, ($paginaFornecedores - 1) * 10, PDO::PARAM_INT);
+$stmt->execute();
 $fornecedoresPagina = $stmt->fetchAll();
 
 $parametrosPaginacaoProdutos = [
@@ -890,155 +909,7 @@ if ($erro !== '' && $_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
-function admin_campo(array $dados, string $campo): string {
-    return e((string) ($dados[$campo] ?? ''));
-}
-
-function admin_url_paginacao(array $parametros, string $parametroPagina, int $pagina): string {
-    $parametros[$parametroPagina] = $pagina;
-    return 'admin.php?' . http_build_query($parametros);
-}
-
-function admin_post_campo(string $campo): string {
-    $valor = $_POST[$campo] ?? '';
-    return is_scalar($valor) ? (string) $valor : '';
-}
-
-function admin_imagem_local_valida(string $imagem): bool {
-    $caminhoRelativo = rawurldecode($imagem);
-    if (!preg_match('~^imagens[\\\\/]produtos[\\\\/]~i', $caminhoRelativo)) {
-        return false;
-    }
-
-    $raizImagens = realpath(__DIR__ . DIRECTORY_SEPARATOR . 'imagens' . DIRECTORY_SEPARATOR . 'produtos');
-    $caminhoImagem = realpath(__DIR__ . DIRECTORY_SEPARATOR . str_replace(['/', '\\'], DIRECTORY_SEPARATOR, $caminhoRelativo));
-    $extensao = strtolower(pathinfo($caminhoRelativo, PATHINFO_EXTENSION));
-    return $raizImagens !== false
-        && $caminhoImagem !== false
-        && strpos($caminhoImagem, $raizImagens . DIRECTORY_SEPARATOR) === 0
-        && in_array($extensao, ['jpg', 'jpeg', 'png', 'webp'], true)
-        && is_file($caminhoImagem);
-}
-
-function admin_imagem_e_catalogo(
-    string $caminho,
-    string $imagemAtual,
-    string $imagemCatalogoAutomatica
-): bool {
-    return $caminho === $imagemAtual
-        || $caminho === $imagemCatalogoAutomatica
-        || strpos(basename(rawurldecode($caminho)), 'cartao-') === 0;
-}
-
-function admin_ids_post(string $campo): array {
-    $ids = $_POST[$campo] ?? [];
-    if (!is_array($ids)) {
-        throw new InvalidArgumentException('Seleção de imagens inválida.');
-    }
-    $resultado = [];
-    foreach ($ids as $id) {
-        if (!is_string($id) || !ctype_digit($id) || (int) $id < 1) {
-            throw new InvalidArgumentException('Seleção de imagens inválida.');
-        }
-        $resultado[] = (int) $id;
-    }
-    return array_values(array_unique($resultado));
-}
-
-function admin_uploads(string $campo, int $limite): array {
-    if (!isset($_FILES[$campo])) {
-        return [];
-    }
-    $ficheiros = $_FILES[$campo];
-    if (!is_array($ficheiros) || !isset($ficheiros['error'])) {
-        throw new InvalidArgumentException('O envio de imagens não é válido.');
-    }
-
-    $normalizados = [];
-    if (is_array($ficheiros['error'])) {
-        foreach ($ficheiros['error'] as $indice => $erroUpload) {
-            $normalizados[] = [
-                'name' => $ficheiros['name'][$indice] ?? '',
-                'tmp_name' => $ficheiros['tmp_name'][$indice] ?? '',
-                'size' => $ficheiros['size'][$indice] ?? 0,
-                'error' => $erroUpload,
-            ];
-        }
-    } else {
-        $normalizados[] = $ficheiros;
-    }
-
-    $uploads = [];
-    foreach ($normalizados as $ficheiro) {
-        $erroUpload = (int) $ficheiro['error'];
-        if ($erroUpload === UPLOAD_ERR_NO_FILE) {
-            continue;
-        }
-        if ($erroUpload !== UPLOAD_ERR_OK) {
-            throw new InvalidArgumentException('Não foi possível enviar uma das imagens. Verifique o tamanho e tente novamente.');
-        }
-        if (count($uploads) >= $limite) {
-            throw new InvalidArgumentException('Selecione no máximo ' . $limite . ' ficheiro(s) de imagem.');
-        }
-        if ((int) $ficheiro['size'] > 5 * 1024 * 1024 || !is_uploaded_file((string) $ficheiro['tmp_name'])) {
-            throw new InvalidArgumentException('Cada imagem deve ter no máximo 5 MB.');
-        }
-        $informacaoImagem = @getimagesize((string) $ficheiro['tmp_name']);
-        $tipoMime = $informacaoImagem['mime'] ?? '';
-        $extensoesPermitidas = [
-            'image/jpeg' => 'jpg',
-            'image/png' => 'png',
-            'image/webp' => 'webp',
-        ];
-        if (!isset($extensoesPermitidas[$tipoMime])) {
-            throw new InvalidArgumentException('Use imagens JPG, PNG ou WebP.');
-        }
-        $uploads[] = ['tmp_name' => (string) $ficheiro['tmp_name'], 'extension' => $extensoesPermitidas[$tipoMime]];
-    }
-    return $uploads;
-}
-
-function admin_guardar_upload(array $upload, int $idProduto, string $tipo, array &$ficheirosCriados): string {
-    $pasta = __DIR__ . DIRECTORY_SEPARATOR . 'imagens' . DIRECTORY_SEPARATOR . 'produtos'
-        . DIRECTORY_SEPARATOR . 'uploads' . DIRECTORY_SEPARATOR . 'produto-' . $idProduto;
-    if (!is_dir($pasta) && !mkdir($pasta, 0755, true) && !is_dir($pasta)) {
-        throw new InvalidArgumentException('Não foi possível criar a pasta de imagens do produto.');
-    }
-    $nomeFicheiro = $tipo . '-' . bin2hex(random_bytes(12)) . '.' . $upload['extension'];
-    $caminhoCompleto = $pasta . DIRECTORY_SEPARATOR . $nomeFicheiro;
-    if (!move_uploaded_file($upload['tmp_name'], $caminhoCompleto)) {
-        throw new InvalidArgumentException('Não foi possível guardar uma das imagens enviadas.');
-    }
-    $ficheirosCriados[] = $caminhoCompleto;
-    return 'imagens/produtos/uploads/produto-' . $idProduto . '/' . rawurlencode($nomeFicheiro);
-}
-
-function admin_apagar_imagem_upload(string $caminho, int $idProduto): void {
-    $prefixoEsperado = 'imagens/produtos/uploads/produto-' . $idProduto . '/';
-    if (strpos($caminho, $prefixoEsperado) !== 0) {
-        return;
-    }
-    $caminhoReal = realpath(__DIR__ . DIRECTORY_SEPARATOR . str_replace('/', DIRECTORY_SEPARATOR, rawurldecode($caminho)));
-    $pastaReal = realpath(__DIR__ . DIRECTORY_SEPARATOR . 'imagens' . DIRECTORY_SEPARATOR . 'produtos'
-        . DIRECTORY_SEPARATOR . 'uploads' . DIRECTORY_SEPARATOR . 'produto-' . $idProduto);
-    if ($caminhoReal !== false && $pastaReal !== false && strpos($caminhoReal, $pastaReal . DIRECTORY_SEPARATOR) === 0) {
-        if (is_file($caminhoReal) && !unlink($caminhoReal)) {
-            error_log('Não foi possível remover imagem de produto: ' . $caminhoReal);
-        }
-    }
-}
-
-function admin_limpar_uploads(array $ficheiros): void {
-    foreach ($ficheiros as $ficheiro) {
-        if (is_file($ficheiro) && !unlink($ficheiro)) {
-            error_log('Não foi possível limpar upload temporário de produto: ' . $ficheiro);
-        }
-    }
-}
-
-function admin_csrf(): string {
-    return '<input type="hidden" name="csrf" value="' . e(csrf_token()) . '">';
-}
+// Renderizar a interface administrativa.
 ?>
 <!DOCTYPE html>
 <html lang="pt-PT">
@@ -1149,7 +1020,7 @@ function admin_csrf(): string {
                   <div class="admin-order-actions">
                     <?php if ($encomenda['Estado'] !== 'entregue' && $encomenda['Estado'] !== 'cancelada'): ?>
                       <form method="post" action="admin.php#encomendas">
-                        <input type="hidden" name="csrf" value="<?= e(csrf_token()) ?>">
+                        <?= csrf_input() ?>
                         <input type="hidden" name="acao" value="marcar_encomenda_entregue">
                         <input type="hidden" name="idEncomenda" value="<?= (int) $encomenda['IDEncomenda'] ?>">
                         <button class="admin-primary-button" type="submit">Marcar entregue</button>
@@ -1157,7 +1028,7 @@ function admin_csrf(): string {
                     <?php endif; ?>
                     <?php if ($encomenda['EstadoPagamento'] === 'pendente'): ?>
                       <form method="post" action="admin.php#encomendas" onsubmit="return confirm('Confirmar que o pagamento desta encomenda foi recebido?');">
-                        <input type="hidden" name="csrf" value="<?= e(csrf_token()) ?>">
+                        <?= csrf_input() ?>
                         <input type="hidden" name="acao" value="marcar_encomenda_paga">
                         <input type="hidden" name="idEncomenda" value="<?= (int) $encomenda['IDEncomenda'] ?>">
                         <button class="admin-secondary-button" type="submit">Marcar pago</button>
@@ -1269,7 +1140,7 @@ function admin_csrf(): string {
                   <div class="admin-order-actions">
                     <?php if ($encomendaAgendada['Estado'] !== 'entregue' && $encomendaAgendada['Estado'] !== 'cancelada'): ?>
                       <form method="post" action="admin.php#encomendas-agendadas">
-                        <input type="hidden" name="csrf" value="<?= e(csrf_token()) ?>">
+                        <?= csrf_input() ?>
                         <input type="hidden" name="acao" value="marcar_encomenda_entregue">
                         <input type="hidden" name="idEncomenda" value="<?= (int) $encomendaAgendada['IDEncomenda'] ?>">
                         <input type="hidden" name="secaoRetorno" value="encomendas-agendadas">
@@ -1278,7 +1149,7 @@ function admin_csrf(): string {
                     <?php endif; ?>
                     <?php if ($encomendaAgendada['EstadoPagamento'] === 'pendente'): ?>
                       <form method="post" action="admin.php#encomendas-agendadas" onsubmit="return confirm('Confirmar que o pagamento desta encomenda foi recebido?');">
-                        <input type="hidden" name="csrf" value="<?= e(csrf_token()) ?>">
+                        <?= csrf_input() ?>
                         <input type="hidden" name="acao" value="marcar_encomenda_paga">
                         <input type="hidden" name="idEncomenda" value="<?= (int) $encomendaAgendada['IDEncomenda'] ?>">
                         <input type="hidden" name="secaoRetorno" value="encomendas-agendadas">
@@ -1406,7 +1277,7 @@ function admin_csrf(): string {
               }
           ));
         ?>
-        <?= admin_csrf() ?>
+        <?= csrf_input() ?>
         <input type="hidden" name="acao" value="guardar_produto">
         <input type="hidden" name="idProduto" value="<?= admin_campo($produtoEdicao, 'IDProduto') ?>">
         <div class="admin-form-heading">
@@ -1561,7 +1432,7 @@ function admin_csrf(): string {
               <a class="admin-secondary-button" href="admin.php?editar_produto=<?= (int) $produto['IDProduto'] ?>#form-produto">Editar</a>
               <?php if ((int) $produto['Ativo']): ?>
                 <form method="post" action="admin.php#produtos" onsubmit="return confirm('Desativar este produto?');">
-                  <?= admin_csrf() ?>
+                  <?= csrf_input() ?>
                   <input type="hidden" name="acao" value="desativar_produto">
                   <input type="hidden" name="idProduto" value="<?= (int) $produto['IDProduto'] ?>">
                   <button class="admin-text-button" type="submit">Desativar</button>
@@ -1605,7 +1476,7 @@ function admin_csrf(): string {
 
       <?php if ($mostrarFormularioCategoria): ?>
       <form class="admin-form admin-form-featured" id="form-categoria" method="post" action="admin.php#form-categoria">
-        <?= admin_csrf() ?>
+        <?= csrf_input() ?>
         <input type="hidden" name="acao" value="guardar_categoria">
         <input type="hidden" name="idCategoria" value="<?= admin_campo($categoriaEdicao, 'IDCategoria') ?>">
         <div class="admin-form-heading">
@@ -1658,7 +1529,7 @@ function admin_csrf(): string {
                   <div class="admin-row-actions">
                     <a class="admin-secondary-button" href="admin.php?editar_categoria=<?= (int) $categoria['IDCategoria'] ?>&amp;pagina_categorias=<?= $paginaCategorias ?>#form-categoria">Editar</a>
                     <form method="post" action="admin.php#categorias" onsubmit="return confirm('Eliminar a categoria <?= e($categoria['Nome']) ?>? Só é possível eliminar categorias sem produtos ou subcategorias.');">
-                      <?= admin_csrf() ?>
+                      <?= csrf_input() ?>
                       <input type="hidden" name="acao" value="eliminar_categoria">
                       <input type="hidden" name="idCategoria" value="<?= (int) $categoria['IDCategoria'] ?>">
                       <button class="admin-danger-button" type="submit">Eliminar</button>
@@ -1700,7 +1571,7 @@ function admin_csrf(): string {
       </div>
 
       <form class="admin-form admin-form-featured" method="post" action="admin.php#fornecedores">
-        <?= admin_csrf() ?>
+        <?= csrf_input() ?>
         <input type="hidden" name="acao" value="guardar_fornecedor">
         <div class="admin-form-grid">
           <label>Nome *
@@ -1794,7 +1665,7 @@ function admin_csrf(): string {
         </div>
       </div>
       <form class="admin-form admin-form-featured" method="post" action="admin.php#funcionarios">
-        <?= admin_csrf() ?>
+        <?= csrf_input() ?>
         <input type="hidden" name="acao" value="criar_funcionario">
         <div class="admin-form-grid">
           <label>Nome *

@@ -6,6 +6,7 @@ require __DIR__ . '/listas_compras.php';
 require __DIR__ . '/agendamento_compras.php';
 $indicativosTelefone = require __DIR__ . '/indicativos.php';
 
+// Validar a sessão e carregar os dados necessários ao carrinho do cliente.
 if (empty($_SESSION['utilizador_id'])) {
     header('Location: conta.php?motivo=carrinho');
     exit;
@@ -81,6 +82,7 @@ if (is_string($referenciaEncomenda) && $referenciaEncomenda !== '') {
     $encomendaCriada = $stmt->fetch() ?: null;
 }
 
+// Processar alterações ao carrinho, listas de compras e checkout.
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!csrf_valido()) {
         http_response_code(400);
@@ -796,6 +798,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
+// Carregar o estado atualizado do carrinho e calcular os totais.
 $stmt = $pdo->prepare('SELECT IDCarrinho FROM Carrinho WHERE IDUtilizador = ? ORDER BY IDCarrinho DESC LIMIT 1');
 $stmt->execute([$idUtilizador]);
 $idCarrinho = (int) ($stmt->fetchColumn() ?: 0);
@@ -880,6 +883,7 @@ $listaCompraFlash = $_SESSION['lista_compra_flash'] ?? '';
 unset($_SESSION['lista_compra_flash']);
 ?>
 <!DOCTYPE html>
+<!-- Apresentar listas, artigos do carrinho e resumo do checkout. -->
 <html lang="pt-PT">
 <head>
   <meta charset="UTF-8">
@@ -959,7 +963,7 @@ unset($_SESSION['lista_compra_flash']);
                       <?php endif; ?>
                       <div class="shopping-list-item-actions">
                         <form method="post" action="carrinho.php">
-                          <input type="hidden" name="csrf" value="<?= e(csrf_token()) ?>">
+                          <?= csrf_input() ?>
                           <input type="hidden" name="acao" value="atualizar_item_lista">
                           <input type="hidden" name="id_lista" value="<?= $idListaAtual ?>">
                           <input type="hidden" name="id_item_lista" value="<?= (int) $itemLista['IDItemListaCompra'] ?>">
@@ -969,7 +973,7 @@ unset($_SESSION['lista_compra_flash']);
                           <button type="submit">Atualizar</button>
                         </form>
                         <form method="post" action="carrinho.php">
-                          <input type="hidden" name="csrf" value="<?= e(csrf_token()) ?>">
+                          <?= csrf_input() ?>
                           <input type="hidden" name="acao" value="remover_item_lista">
                           <input type="hidden" name="id_lista" value="<?= $idListaAtual ?>">
                           <input type="hidden" name="id_item_lista" value="<?= (int) $itemLista['IDItemListaCompra'] ?>">
@@ -984,13 +988,13 @@ unset($_SESSION['lista_compra_flash']);
               <?php endif; ?>
               <div class="shopping-list-actions">
                 <form method="post" action="carrinho.php">
-                  <input type="hidden" name="csrf" value="<?= e(csrf_token()) ?>">
+                  <?= csrf_input() ?>
                   <input type="hidden" name="acao" value="carregar_lista">
                   <input type="hidden" name="id_lista" value="<?= $idListaAtual ?>">
                   <button type="submit" <?= (int) $listaCompra['TotalItens'] === 0 ? 'disabled' : '' ?>>Adicionar ao carrinho</button>
                 </form>
                 <form method="post" action="carrinho.php">
-                  <input type="hidden" name="csrf" value="<?= e(csrf_token()) ?>">
+                  <?= csrf_input() ?>
                   <input type="hidden" name="acao" value="eliminar_lista">
                   <input type="hidden" name="id_lista" value="<?= $idListaAtual ?>">
                   <button class="cart-remove-button" type="submit">Eliminar lista</button>
@@ -1043,7 +1047,7 @@ unset($_SESSION['lista_compra_flash']);
               <div class="cart-item-actions">
                 <?php if ($disponivel): ?>
                   <form method="post" action="carrinho.php" class="cart-quantity-form">
-                    <input type="hidden" name="csrf" value="<?= e(csrf_token()) ?>">
+                    <?= csrf_input() ?>
                     <input type="hidden" name="acao" value="atualizar">
                     <input type="hidden" name="id_item" value="<?= (int) $item['IDItemCarrinho'] ?>">
                     <label class="visually-hidden" for="quantidade-<?= (int) $item['IDItemCarrinho'] ?>">Quantidade de <?= e((string) $item['Nome']) ?></label>
@@ -1052,7 +1056,7 @@ unset($_SESSION['lista_compra_flash']);
                   </form>
                 <?php endif; ?>
                 <form method="post" action="carrinho.php">
-                  <input type="hidden" name="csrf" value="<?= e(csrf_token()) ?>">
+                  <?= csrf_input() ?>
                   <input type="hidden" name="acao" value="remover">
                   <input type="hidden" name="id_item" value="<?= (int) $item['IDItemCarrinho'] ?>">
                   <button class="cart-remove-button" type="submit">Remover</button>
@@ -1109,7 +1113,7 @@ unset($_SESSION['lista_compra_flash']);
           <?php endif; ?>
 
           <form id="checkout-form" method="post" action="carrinho.php#checkout" class="checkout-form">
-            <input type="hidden" name="csrf" value="<?= e(csrf_token()) ?>">
+            <?= csrf_input() ?>
             <input type="hidden" name="acao" value="checkout">
 
             <div class="checkout-fields">

@@ -1,5 +1,6 @@
 <?php
 require __DIR__ . '/conta/ligacao.php';
+require_once __DIR__ . '/conta/contexto_navegacao.php';
 require __DIR__ . '/produto_imagens.php';
 require __DIR__ . '/conta/listas_compras.php';
 
@@ -22,27 +23,11 @@ if (!$produto) {
     http_response_code(404);
 }
 
-$logado = !empty($_SESSION['utilizador_id']);
-$nomeUtilizador = $_SESSION['utilizador_nome'] ?? '';
-$primeiroNome = $nomeUtilizador !== '' ? explode(' ', trim($nomeUtilizador))[0] : '';
-$inicial = $primeiroNome !== '' ? mb_strtoupper(mb_substr($primeiroNome, 0, 1)) : '';
-$tipoUtilizador = $_SESSION['utilizador_tipo'] ?? 'cliente';
+$contextoNavegacao = contexto_navegacao($pdo);
 $listasCompra = [];
-if ($logado) {
+if ($contextoNavegacao['logado']) {
     listas_compras_preparar($pdo);
     $listasCompra = listas_compras_do_utilizador($pdo, (int) $_SESSION['utilizador_id']);
-}
-
-$totalCarrinho = 0;
-if ($logado) {
-    $stmt = $pdo->prepare(
-        'SELECT COALESCE(SUM(ic.Quantidade), 0)
-         FROM ItemCarrinho ic
-         JOIN Carrinho c ON c.IDCarrinho = ic.IDCarrinho
-         WHERE c.IDUtilizador = ?'
-    );
-    $stmt->execute([(int) $_SESSION['utilizador_id']]);
-    $totalCarrinho = (int) $stmt->fetchColumn();
 }
 
 $feedbackCarrinho = $_SESSION['feedback_carrinho'] ?? null;
@@ -156,7 +141,7 @@ $titulo = $produto ? (string) $produto['Nome'] . ' | Cantinho Mercado' : 'Produt
           </p>
 
           <form class="detail-cart-form" method="post" action="conta/carrinho.php">
-            <input type="hidden" name="csrf" value="<?= e(csrf_token()) ?>">
+            <?= csrf_input() ?>
             <input type="hidden" name="acao" value="adicionar">
             <input type="hidden" name="origem" value="produto">
             <input type="hidden" name="id_produto" value="<?= (int) $produto['IDProduto'] ?>">
@@ -168,13 +153,13 @@ $titulo = $produto ? (string) $produto['Nome'] . ' | Cantinho Mercado' : 'Produt
               <svg class="svg" viewBox="0 0 24 24"><path d="M3 4h2l2.4 10.4a2 2 0 0 0 2 1.6h7.7a2 2 0 0 0 2-1.6L21 8H7"/><circle cx="10" cy="20" r="1"/><circle cx="18" cy="20" r="1"/></svg>
             </button>
           </form>
-          <?php if ($logado): ?>
+          <?php if ($contextoNavegacao['logado']): ?>
             <button class="primary-link detail-list-button" type="button" id="abrir-lista-produto">
               Adicionar a uma lista
             </button>
             <dialog class="shopping-list-dialog" id="lista-produto-dialog" aria-labelledby="lista-produto-titulo">
               <form method="post" action="conta/carrinho.php" class="shopping-list-dialog-form" id="lista-produto-form">
-                <input type="hidden" name="csrf" value="<?= e(csrf_token()) ?>">
+                <?= csrf_input() ?>
                 <input type="hidden" name="acao" value="adicionar_lista">
                 <input type="hidden" name="origem" value="produto">
                 <input type="hidden" name="id_produto" value="<?= (int) $produto['IDProduto'] ?>">

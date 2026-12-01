@@ -1,5 +1,6 @@
 <?php
 require __DIR__ . '/conta/ligacao.php';
+require_once __DIR__ . '/conta/contexto_navegacao.php';
 require __DIR__ . '/produto_imagens.php';
 require __DIR__ . '/conta/listas_compras.php';
 
@@ -8,28 +9,11 @@ if (isset($_GET['q']) && is_string($_GET['q']) && trim($_GET['q']) !== '') {
     exit;
 }
 
-$logado         = !empty($_SESSION['utilizador_id']);
-$nomeUtilizador = $_SESSION['utilizador_nome'] ?? '';
-$primeiroNome   = $nomeUtilizador !== '' ? explode(' ', trim($nomeUtilizador))[0] : '';
-$inicial        = $primeiroNome !== '' ? mb_strtoupper(mb_substr($primeiroNome, 0, 1)) : '';
-$tipoUtilizador = $_SESSION['utilizador_tipo'] ?? 'cliente';
+$contextoNavegacao = contexto_navegacao($pdo);
 $listasCompra = [];
-if ($logado) {
+if ($contextoNavegacao['logado']) {
     listas_compras_preparar($pdo);
     $listasCompra = listas_compras_do_utilizador($pdo, (int) $_SESSION['utilizador_id']);
-}
-
-// Nº de artigos no carrinho do utilizador
-$totalCarrinho = 0;
-if ($logado) {
-    $stmt = $pdo->prepare(
-        'SELECT COALESCE(SUM(ic.Quantidade), 0)
-         FROM ItemCarrinho ic
-         JOIN Carrinho c ON c.IDCarrinho = ic.IDCarrinho
-         WHERE c.IDUtilizador = ?'
-    );
-    $stmt->execute([(int) $_SESSION['utilizador_id']]);
-    $totalCarrinho = (int) $stmt->fetchColumn();
 }
 
 $feedbackCarrinho = $_SESSION['feedback_carrinho'] ?? null;
@@ -103,7 +87,9 @@ if ($idCategoria !== null) {
     <section class="hero">
       <div class="hero-copy">
         <span class="eyebrow">Do produtor à sua mesa</span>
-        <h1><?= $logado ? 'Olá, ' . e($primeiroNome) . '. ' : '' ?>Frescura que cabe no seu dia a dia.</h1>
+        <h1><?= $contextoNavegacao['logado']
+            ? 'Olá, ' . e($contextoNavegacao['primeiroNome']) . '. '
+            : '' ?>Frescura que cabe no seu dia a dia.</h1>
         <p>Produtos escolhidos diariamente, preços justos e entregas à hora que mais lhe convém.</p>
         <a href="#categorias" class="primary-link">Encomendar agora
           <svg class="svg" viewBox="0 0 24 24"><path d="M5 12h14M14 7l5 5-5 5"/></svg>
@@ -202,7 +188,7 @@ if ($idCategoria !== null) {
                     <svg class="svg" viewBox="0 0 24 24"><path d="M5 12h14M14 7l5 5-5 5"/></svg>
                   </a>
                   <form class="cart-add-form" method="post" action="conta/carrinho.php">
-                    <input type="hidden" name="csrf" value="<?= e(csrf_token()) ?>">
+                    <?= csrf_input() ?>
                     <input type="hidden" name="acao" value="adicionar">
                     <input type="hidden" name="origem" value="loja">
                     <input type="hidden" name="id_produto" value="<?= (int) $produto['IDProduto'] ?>">

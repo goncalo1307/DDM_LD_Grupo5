@@ -1,23 +1,8 @@
 <?php
 require __DIR__ . '/conta/ligacao.php';
+require_once __DIR__ . '/conta/contexto_navegacao.php';
 
-$logado = !empty($_SESSION['utilizador_id']);
-$nomeUtilizador = $_SESSION['utilizador_nome'] ?? '';
-$primeiroNome = $nomeUtilizador !== '' ? explode(' ', trim($nomeUtilizador))[0] : '';
-$inicial = $primeiroNome !== '' ? mb_strtoupper(mb_substr($primeiroNome, 0, 1)) : '';
-$tipoUtilizador = $_SESSION['utilizador_tipo'] ?? 'cliente';
-
-$totalCarrinho = 0;
-if ($logado) {
-    $stmt = $pdo->prepare(
-        'SELECT COALESCE(SUM(ic.Quantidade), 0)
-         FROM ItemCarrinho ic
-         JOIN Carrinho c ON c.IDCarrinho = ic.IDCarrinho
-         WHERE c.IDUtilizador = ?'
-    );
-    $stmt->execute([(int) $_SESSION['utilizador_id']]);
-    $totalCarrinho = (int) $stmt->fetchColumn();
-}
+$contextoNavegacao = contexto_navegacao($pdo);
 ?>
 <!DOCTYPE html>
 <html lang="pt-PT">

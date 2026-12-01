@@ -3,6 +3,7 @@ require __DIR__ . '/ligacao.php';
 require __DIR__ . '/listas_compras.php';
 require __DIR__ . '/agendamento_compras.php';
 
+// Validar a sessão e confirmar que a conta pode gerir agendamentos de cliente.
 if (empty($_SESSION['utilizador_id'])) {
     header('Location: conta.php');
     exit;
@@ -29,6 +30,7 @@ $frequencias = ['semanal', 'mensal'];
 $metodosPagamento = ['mbway', 'multibanco', 'cartao', 'paypal', 'pagamento_entrega'];
 $dataHoje = date('Y-m-d');
 
+// Processar criação, alteração e confirmação de ocorrências agendadas.
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!csrf_valido()) {
         http_response_code(400);
@@ -509,6 +511,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
+// Carregar listas, moradas e agendamentos que alimentam a página.
 $stmt = $pdo->prepare(
     'SELECT IDListaCompra, Nome
      FROM ListaCompra
@@ -570,6 +573,7 @@ $nomesEstado = [
 ];
 ?>
 <!DOCTYPE html>
+<!-- Apresentar formulários e estado das compras agendadas. -->
 <html lang="pt-PT">
 <head>
   <meta charset="UTF-8">
@@ -603,7 +607,7 @@ $nomesEstado = [
         <form id="schedule-create-form" method="post" action="agendamentos.php"
               class="schedule-form schedule-payment-confirmation-form" data-payment-method=""
               data-purchase-limit="<?= $limiteCompra === null ? '' : number_format($limiteCompra, 2, '.', '') ?>">
-          <input type="hidden" name="csrf" value="<?= e(csrf_token()) ?>">
+          <?= csrf_input() ?>
           <input type="hidden" name="acao" value="criar">
           <label>
             Lista de compras
@@ -769,7 +773,7 @@ $nomesEstado = [
                 <?php endif; ?>
                 <form method="post" action="agendamentos.php" class="schedule-form schedule-payment-confirmation-form"
                       data-payment-method="<?= e($agendamento['MetodoPagamento']) ?>">
-                  <input type="hidden" name="csrf" value="<?= e(csrf_token()) ?>">
+                  <?= csrf_input() ?>
                   <input type="hidden" name="acao" value="criar_primeira_encomenda">
                   <input type="hidden" name="id_agendamento" value="<?= $idAtual ?>">
                   <input type="hidden" data-payment-method value="">
@@ -839,7 +843,7 @@ $nomesEstado = [
                     <a href="carrinho.php#shopping-lists-title">Atualizar a lista de compras</a>
                   <?php endif; ?>
                   <form method="post" action="agendamentos.php" class="schedule-confirm-form">
-                    <input type="hidden" name="csrf" value="<?= e(csrf_token()) ?>">
+                    <?= csrf_input() ?>
                     <input type="hidden" name="acao" value="aprovar">
                     <input type="hidden" name="id_agendamento" value="<?= $idAtual ?>">
                     <input type="hidden" name="hash_conteudo" value="<?= e($previsao['hash']) ?>">
@@ -852,7 +856,7 @@ $nomesEstado = [
                     </button>
                   </form>
                   <form method="post" action="agendamentos.php" class="schedule-skip-form" onsubmit="return confirm('Não comprar esta lista nesta ocorrência?');">
-                    <input type="hidden" name="csrf" value="<?= e(csrf_token()) ?>">
+                    <?= csrf_input() ?>
                     <input type="hidden" name="acao" value="ignorar">
                     <input type="hidden" name="id_agendamento" value="<?= $idAtual ?>">
                     <button class="cart-remove-button" type="submit">Não comprar desta vez</button>
@@ -862,7 +866,7 @@ $nomesEstado = [
               <?php if ($agendamento['Estado'] === 'aguardar_confirmacao'): ?>
                 <div class="schedule-actions">
                   <form method="post" action="agendamentos.php">
-                    <input type="hidden" name="csrf" value="<?= e(csrf_token()) ?>">
+                    <?= csrf_input() ?>
                     <input type="hidden" name="acao" value="continuar">
                     <input type="hidden" name="id_agendamento" value="<?= $idAtual ?>">
                     <button class="btn-small btn-primary" type="submit">Continuar por mais 5 compras</button>
@@ -879,7 +883,7 @@ $nomesEstado = [
                             : 'Alterar agendamento') ?>
                   </summary>
                   <form method="post" action="agendamentos.php" class="schedule-form">
-                    <input type="hidden" name="csrf" value="<?= e(csrf_token()) ?>">
+                    <?= csrf_input() ?>
                     <input type="hidden" name="acao" value="alterar">
                     <input type="hidden" name="id_agendamento" value="<?= $idAtual ?>">
                     <label>
@@ -932,7 +936,7 @@ $nomesEstado = [
                   </form>
                 </details>
                 <form method="post" action="agendamentos.php" class="schedule-cancel-form" onsubmit="return confirm('Pretende cancelar este agendamento?');">
-                  <input type="hidden" name="csrf" value="<?= e(csrf_token()) ?>">
+                  <?= csrf_input() ?>
                   <input type="hidden" name="acao" value="cancelar">
                   <input type="hidden" name="id_agendamento" value="<?= $idAtual ?>">
                   <button class="cart-remove-button" type="submit">Cancelar agendamento</button>

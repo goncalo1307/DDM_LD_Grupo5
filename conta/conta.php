@@ -107,7 +107,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
       <?php endif; ?>
 
       <form method="post" action="conta.php">
-        <input type="hidden" name="csrf" value="<?= e(csrf_token()) ?>">
+        <?= csrf_input() ?>
         <?php if ($irParaCarrinho): ?>
           <input type="hidden" name="destino" value="carrinho">
         <?php endif; ?>
