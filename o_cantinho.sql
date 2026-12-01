@@ -3,7 +3,7 @@
 -- https://www.phpmyadmin.net/
 --
 -- Host: 127.0.0.1
--- Tempo de geração: 27-Out-2026 às 02:59
+-- Tempo de geração: 26-Nov-2026 às 15:35
 -- Versão do servidor: 10.4.32-MariaDB
 -- versão do PHP: 8.2.12
 
@@ -24,6 +24,48 @@ SET time_zone = "+00:00";
 -- --------------------------------------------------------
 
 --
+-- Estrutura da tabela `agendamentocompra`
+--
+
+CREATE TABLE `agendamentocompra` (
+  `IDAgendamento` int(10) UNSIGNED NOT NULL,
+  `IDUtilizador` int(10) UNSIGNED NOT NULL,
+  `IDListaCompra` int(10) UNSIGNED NOT NULL,
+  `IDMorada` int(10) UNSIGNED DEFAULT NULL,
+  `Frequencia` enum('semanal','mensal') NOT NULL,
+  `DataProxima` date NOT NULL,
+  `DiaDoMes` tinyint(3) UNSIGNED NOT NULL,
+  `NomeDestinatario` varchar(100) NOT NULL,
+  `Telemovel` varchar(20) DEFAULT NULL,
+  `Morada` varchar(255) NOT NULL,
+  `CodigoPostal` char(8) NOT NULL,
+  `Localidade` varchar(80) NOT NULL,
+  `ConcelhoRegiao` varchar(60) NOT NULL,
+  `Distrito` varchar(60) NOT NULL,
+  `Pais` varchar(60) NOT NULL,
+  `NifFatura` char(9) DEFAULT NULL,
+  `MetodoPagamento` enum('mbway','multibanco','cartao','paypal','pagamento_entrega') NOT NULL,
+  `Estado` enum('ativo','aguardar_aprovacao','aguardar_confirmacao','cancelado') NOT NULL DEFAULT 'ativo',
+  `ComprasDesdeConfirmacao` tinyint(3) UNSIGNED NOT NULL DEFAULT 0,
+  `HashUltimaAprovacao` char(64) DEFAULT NULL,
+  `NumeroUltimaEncomenda` varchar(20) DEFAULT NULL,
+  `UltimoResultado` varchar(500) DEFAULT NULL,
+  `DataUltimaExecucao` datetime DEFAULT NULL,
+  `DataCriacao` datetime NOT NULL DEFAULT current_timestamp(),
+  `DataAlterado` datetime NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp()
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+--
+-- Extraindo dados da tabela `agendamentocompra`
+--
+
+INSERT INTO `agendamentocompra` (`IDAgendamento`, `IDUtilizador`, `IDListaCompra`, `IDMorada`, `Frequencia`, `DataProxima`, `DiaDoMes`, `NomeDestinatario`, `Telemovel`, `Morada`, `CodigoPostal`, `Localidade`, `ConcelhoRegiao`, `Distrito`, `Pais`, `NifFatura`, `MetodoPagamento`, `Estado`, `ComprasDesdeConfirmacao`, `NumeroUltimaEncomenda`, `UltimoResultado`, `DataUltimaExecucao`, `DataCriacao`, `DataAlterado`) VALUES
+(1, 4, 4, 3, 'mensal', '2026-11-26', 26, 'Gonçalo Gonçalves', '+351932326789', 'rua da minha casa, -1, 67', '8888-888', 'ali', 'aqui', 'por aí', 'Portugal', '378942165', 'mbway', 'cancelado', 0, NULL, NULL, NULL, '2026-11-19 15:00:46', '2026-11-26 14:34:21'),
+(2, 4, 4, 3, 'mensal', '2026-11-26', 26, 'Gonçalo Gonçalves', '+351932326789', 'rua da minha casa, -1, 67', '8888-888', 'ali', 'aqui', 'por aí', 'Portugal', '378942165', 'mbway', 'ativo', 0, NULL, NULL, NULL, '2026-11-26 14:34:47', '2026-11-26 14:34:47');
+
+-- --------------------------------------------------------
+
+--
 -- Estrutura da tabela `carrinho`
 --
 
@@ -40,7 +82,8 @@ CREATE TABLE `carrinho` (
 
 INSERT INTO `carrinho` (`IDCarrinho`, `IDUtilizador`, `DataCriacao`, `DataAlterado`) VALUES
 (1, 3, '2026-10-21 10:49:49', '2026-10-21 10:49:49'),
-(2, 4, '2026-10-24 09:29:06', '2026-10-26 23:09:36');
+(2, 4, '2026-10-24 09:29:06', '2026-11-05 15:17:12'),
+(3, 5, '2026-11-05 15:18:00', '2026-11-05 15:18:00');
 
 -- --------------------------------------------------------
 
@@ -53,7 +96,6 @@ CREATE TABLE `categoria` (
   `IDCategoriaPai` int(10) UNSIGNED DEFAULT NULL,
   `Nome` varchar(80) NOT NULL,
   `Slug` varchar(100) NOT NULL,
-  `Descricao` varchar(255) DEFAULT NULL,
   `Ativo` tinyint(1) NOT NULL DEFAULT 1
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
@@ -61,21 +103,21 @@ CREATE TABLE `categoria` (
 -- Extraindo dados da tabela `categoria`
 --
 
-INSERT INTO `categoria` (`IDCategoria`, `IDCategoriaPai`, `Nome`, `Slug`, `Descricao`, `Ativo`) VALUES
-(1, NULL, 'Frutas e Legumes', 'frutas-e-legumes', NULL, 1),
-(2, NULL, 'Padaria e Pastelaria', 'padaria-e-pastelaria', NULL, 1),
-(3, NULL, 'Talho', 'talho', NULL, 1),
-(4, NULL, 'Peixaria', 'peixaria', NULL, 1),
-(5, NULL, 'Laticínios e Ovos', 'laticinios-e-ovos', NULL, 1),
-(6, NULL, 'Mercearia', 'mercearia', NULL, 1),
-(7, NULL, 'Bebidas', 'bebidas', NULL, 1),
-(8, NULL, 'Congelados', 'congelados', NULL, 1),
-(9, 1, 'Frutas', 'frutas', NULL, 1),
-(10, 1, 'Legumes', 'legumes', NULL, 1),
-(11, 6, 'Massas e Arroz', 'massas-e-arroz', NULL, 1),
-(12, 6, 'Azeite e Óleos', 'azeite-e-oleos', NULL, 1),
-(13, 7, 'Águas', 'aguas', NULL, 1),
-(14, 7, 'Vinhos', 'vinhos', NULL, 1);
+INSERT INTO `categoria` (`IDCategoria`, `IDCategoriaPai`, `Nome`, `Slug`, `Ativo`) VALUES
+(1, NULL, 'Frutas e Legumes', 'frutas-e-legumes', 1),
+(2, NULL, 'Padaria e Pastelaria', 'padaria-e-pastelaria', 1),
+(3, NULL, 'Talho', 'talho', 1),
+(4, NULL, 'Peixaria', 'peixaria', 1),
+(5, NULL, 'Laticínios e Ovos', 'laticinios-e-ovos', 1),
+(6, NULL, 'Mercearia', 'mercearia', 1),
+(7, NULL, 'Bebidas', 'bebidas', 1),
+(8, NULL, 'Congelados', 'congelados', 1),
+(9, 1, 'Frutas', 'frutas', 1),
+(10, 1, 'Legumes', 'legumes', 1),
+(11, 6, 'Massas e Arroz', 'massas-e-arroz', 1),
+(12, 6, 'Azeite e Óleos', 'azeite-e-oleos', 1),
+(13, 7, 'Águas', 'aguas', 1),
+(14, 7, 'Vinhos', 'vinhos', 1);
 
 -- --------------------------------------------------------
 
@@ -109,18 +151,24 @@ CREATE TABLE `encomenda` (
   `DataEntrega` datetime DEFAULT NULL,
   `DataCriacao` datetime NOT NULL DEFAULT current_timestamp(),
   `IDAlteradoPor` int(10) UNSIGNED DEFAULT NULL,
-  `DataAlterado` datetime NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp()
+  `DataAlterado` datetime NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
+  `IDAgendamento` int(10) UNSIGNED DEFAULT NULL,
+  `NumeroCompraAgendada` tinyint(3) UNSIGNED DEFAULT NULL
 ) ;
 
 --
 -- Extraindo dados da tabela `encomenda`
 --
 
-INSERT INTO `encomenda` (`IDEncomenda`, `NumeroEncomenda`, `IDUtilizador`, `Estado`, `EntregaNome`, `EntregaTelemovel`, `EntregaMorada`, `EntregaCodigoPostal`, `EntregaLocalidade`, `EntregaConcelhoRegiao`, `EntregaDistrito`, `EntregaPais`, `NifFatura`, `Subtotal`, `CustoEnvio`, `Total`, `MetodoPagamento`, `EstadoPagamento`, `DataPagamento`, `NotasCliente`, `NotasInternas`, `DataEntregaPrevista`, `DataEntrega`, `DataCriacao`, `IDAlteradoPor`, `DataAlterado`) VALUES
-(1, 'OC-2026-000001', 2, 'pedido', 'Cliente Teste', '910000002', 'Rua das Flores, 25, 3º Esq', '1200-195', 'Lisboa', 'Lisboa', 'Lisboa', 'Portugal', NULL, 5.82, 3.99, 9.81, 'mbway', 'pendente', NULL, 'Tocar duas vezes.', NULL, '2026-10-22', NULL, '2026-10-21 08:10:00', NULL, '2026-10-21 08:50:08'),
-(2, 'OC-2026-000002', 2, 'a_entregar', 'Cliente Teste', '910000002', 'Rua das Flores, 25, 3º Esq', '1200-195', 'Lisboa', 'Lisboa', 'Lisboa', 'Portugal', NULL, 13.16, 3.99, 17.15, 'multibanco', 'pago', '2026-10-20 10:30:00', NULL, NULL, '2026-10-21', NULL, '2026-10-20 09:45:00', 1, '2026-10-21 08:50:08'),
-(3, 'OC-2026-000003', 2, 'entregue', 'Cliente Teste', '910000002', 'Rua das Flores, 25, 3º Esq', '1200-195', 'Lisboa', 'Lisboa', 'Lisboa', 'Portugal', NULL, 20.64, 3.99, 24.63, 'cartao', 'pago', '2026-10-17 18:20:00', NULL, NULL, '2026-10-19', '2026-10-19 11:40:00', '2026-10-17 18:15:00', 1, '2026-10-21 08:50:08'),
-(4, 'OC-2026-8766EF15EC61', 4, 'pedido', 'Gonçalo Gonçalves', '+351961161087', 'RUA DOS NIGGAS, 69, 67', '3434-344', 'O CARALHO', 'PUTAS', 'CU DE JDAS', 'Portugal', '123213311', 6.00, 3.99, 9.99, 'mbway', 'pendente', NULL, NULL, NULL, NULL, NULL, '2026-10-26 23:09:36', NULL, '2026-10-26 23:09:36');
+INSERT INTO `encomenda` (`IDEncomenda`, `NumeroEncomenda`, `IDUtilizador`, `Estado`, `EntregaNome`, `EntregaTelemovel`, `EntregaMorada`, `EntregaCodigoPostal`, `EntregaLocalidade`, `EntregaConcelhoRegiao`, `EntregaDistrito`, `EntregaPais`, `NifFatura`, `Subtotal`, `CustoEnvio`, `Total`, `MetodoPagamento`, `EstadoPagamento`, `DataPagamento`, `NotasCliente`, `NotasInternas`, `DataEntregaPrevista`, `DataEntrega`, `DataCriacao`, `IDAlteradoPor`, `DataAlterado`, `IDAgendamento`, `NumeroCompraAgendada`) VALUES
+(1, 'OC-2026-000001', 2, 'pedido', 'Cliente Teste', '910000002', 'Rua das Flores, 25, 3º Esq', '1200-195', 'Lisboa', 'Lisboa', 'Lisboa', 'Portugal', NULL, 5.82, 3.99, 9.81, 'mbway', 'pendente', NULL, 'Tocar duas vezes.', NULL, '2026-10-22', NULL, '2026-10-21 08:10:00', NULL, '2026-10-21 08:50:08', NULL, NULL),
+(2, 'OC-2026-000002', 2, 'a_entregar', 'Cliente Teste', '910000002', 'Rua das Flores, 25, 3º Esq', '1200-195', 'Lisboa', 'Lisboa', 'Lisboa', 'Portugal', NULL, 13.16, 3.99, 17.15, 'multibanco', 'pago', '2026-10-20 10:30:00', NULL, NULL, '2026-10-21', NULL, '2026-10-20 09:45:00', 1, '2026-10-21 08:50:08', NULL, NULL),
+(3, 'OC-2026-000003', 2, 'entregue', 'Cliente Teste', '910000002', 'Rua das Flores, 25, 3º Esq', '1200-195', 'Lisboa', 'Lisboa', 'Lisboa', 'Portugal', NULL, 20.64, 3.99, 24.63, 'cartao', 'pago', '2026-10-17 18:20:00', NULL, NULL, '2026-10-19', '2026-10-19 11:40:00', '2026-10-17 18:15:00', 1, '2026-10-21 08:50:08', NULL, NULL),
+(4, 'OC-2026-8766EF15EC61', 4, 'entregue', 'Gonçalo Gonçalves', '+351961161087', 'RUA DOS NIGGAS, 69, 67', '3434-344', 'O CARALHO', 'PUTAS', 'CU DE JDAS', 'Portugal', '123213311', 6.00, 3.99, 9.99, 'mbway', 'pago', '2026-11-05 14:35:38', NULL, NULL, NULL, '2026-11-05 14:35:40', '2026-10-26 23:09:36', 4, '2026-11-05 14:35:40', NULL, NULL),
+(5, 'OC-2026-E1386D4E305E', 4, 'entregue', 'Gonçalo Gonçalves', '+351696969696', 'aquela rua, -1, 1', '2222-222', 'cu de judas', 'ali', 'aqui', 'Portugal', NULL, 3.00, 3.99, 6.99, 'mbway', 'pago', '2026-11-05 14:35:36', 'a', NULL, NULL, '2026-11-05 14:35:41', '2026-10-29 10:08:44', 4, '2026-11-05 14:35:41', NULL, NULL),
+(6, 'OC-2026-13BAD98A7454', 4, 'entregue', 'Gonçalo Gonçalves', '+351932326789', 'rua da minha casa, -1, 67', '8888-888', 'ali', 'aqui', 'por aí', 'Portugal', NULL, 4.00, 3.99, 7.99, 'pagamento_entrega', 'pago', '2026-11-05 14:35:34', NULL, NULL, NULL, '2026-11-05 14:35:41', '2026-10-29 15:15:53', 4, '2026-11-05 14:35:41', NULL, NULL),
+(7, 'OC-2026-E0944E46A47D', 4, 'entregue', 'Gonçalo Gonçalves', '+351932326789', 'rua da minha casa, -1, 67', '8888-888', 'ali', 'aqui', 'por aí', 'Portugal', NULL, 4.00, 3.99, 7.99, 'pagamento_entrega', 'pago', '2026-11-05 14:35:31', NULL, NULL, NULL, '2026-11-05 14:35:42', '2026-10-29 15:16:24', 4, '2026-11-05 14:35:42', NULL, NULL),
+(8, 'OC-2026-6112E172D652', 4, 'entregue', 'Gonçalo Gonçalves', '+351932326789', 'rua da minha casa, -1, 67', '8888-888', 'ali', 'aqui', 'por aí', 'Portugal', NULL, 55.28, 0.00, 55.28, 'pagamento_entrega', 'pago', '2026-11-05 14:44:29', NULL, NULL, NULL, '2026-11-05 14:44:31', '2026-11-05 14:43:29', 4, '2026-11-05 14:44:31', NULL, NULL);
 
 -- --------------------------------------------------------
 
@@ -177,7 +225,10 @@ INSERT INTO `gastocompra` (`IDGastoCompra`, `IDUtilizador`, `ReferenciaCompra`, 
 (4, 4, 'TEST-U4-2026-004', 42.30, '2026-10-03 14:10:00'),
 (5, 4, 'TEST-U4-2026-005', 26.40, '2026-10-17 19:45:00'),
 (6, 4, 'TEST-U4-2026-006', 31.80, '2026-10-25 10:20:00'),
-(8, 4, 'OC-2026-8766EF15EC61', 9.99, '2026-10-26 23:09:36');
+(8, 4, 'OC-2026-8766EF15EC61', 9.99, '2026-10-26 23:09:36'),
+(9, 4, 'OC-2026-E1386D4E305E', 6.99, '2026-10-29 10:08:44'),
+(10, 4, 'OC-2026-13BAD98A7454', 7.99, '2026-10-29 15:15:53'),
+(11, 4, 'OC-2026-E0944E46A47D', 7.99, '2026-10-29 15:16:24');
 
 -- --------------------------------------------------------
 
@@ -208,7 +259,21 @@ INSERT INTO `historicoestadoencomenda` (`IDHistorico`, `IDEncomenda`, `EstadoAnt
 (6, 3, 'pedido', 'em_preparacao', 1, NULL, '2026-10-18 09:00:00'),
 (7, 3, 'em_preparacao', 'a_entregar', 1, NULL, '2026-10-19 08:30:00'),
 (8, 3, 'a_entregar', 'entregue', 4, 'Entregue ao cliente', '2026-10-19 11:40:00'),
-(9, 4, NULL, 'pedido', 4, 'Encomenda criada pelo checkout.', '2026-10-26 23:09:36');
+(9, 4, NULL, 'pedido', 4, 'Encomenda criada pelo checkout.', '2026-10-26 23:09:36'),
+(10, 5, NULL, 'pedido', 4, 'Encomenda criada pelo checkout.', '2026-10-29 10:08:44'),
+(11, 6, NULL, 'pedido', 4, 'Encomenda criada pelo checkout.', '2026-10-29 15:15:53'),
+(12, 7, NULL, 'pedido', 4, 'Encomenda criada pelo checkout.', '2026-10-29 15:16:24'),
+(13, 7, 'pedido', 'pedido', 4, 'Pagamento confirmado manualmente.', '2026-11-05 14:35:31'),
+(14, 6, 'pedido', 'pedido', 4, 'Pagamento confirmado manualmente.', '2026-11-05 14:35:34'),
+(15, 5, 'pedido', 'pedido', 4, 'Pagamento confirmado manualmente.', '2026-11-05 14:35:36'),
+(16, 4, 'pedido', 'pedido', 4, 'Pagamento confirmado manualmente.', '2026-11-05 14:35:38'),
+(17, 4, 'pedido', 'entregue', 4, 'Encomenda marcada como entregue no painel de administração.', '2026-11-05 14:35:40'),
+(18, 5, 'pedido', 'entregue', 4, 'Encomenda marcada como entregue no painel de administração.', '2026-11-05 14:35:41'),
+(19, 6, 'pedido', 'entregue', 4, 'Encomenda marcada como entregue no painel de administração.', '2026-11-05 14:35:41'),
+(20, 7, 'pedido', 'entregue', 4, 'Encomenda marcada como entregue no painel de administração.', '2026-11-05 14:35:42'),
+(21, 8, NULL, 'pedido', 4, 'Encomenda criada pelo checkout.', '2026-11-05 14:43:29'),
+(22, 8, 'pedido', 'pedido', 4, 'Pagamento confirmado manualmente.', '2026-11-05 14:44:29'),
+(23, 8, 'pedido', 'entregue', 4, 'Encomenda marcada como entregue no painel de administração.', '2026-11-05 14:44:31');
 
 -- --------------------------------------------------------
 
@@ -223,6 +288,13 @@ CREATE TABLE `itemcarrinho` (
   `Quantidade` int(10) UNSIGNED NOT NULL DEFAULT 1,
   `DataAdicionado` datetime NOT NULL DEFAULT current_timestamp()
 ) ;
+
+--
+-- Extraindo dados da tabela `itemcarrinho`
+--
+
+INSERT INTO `itemcarrinho` (`IDItemCarrinho`, `IDCarrinho`, `IDProduto`, `Quantidade`, `DataAdicionado`) VALUES
+(20, 2, 19, 1, '2026-11-05 15:17:12');
 
 -- --------------------------------------------------------
 
@@ -246,7 +318,72 @@ CREATE TABLE `itemencomenda` (
 --
 
 INSERT INTO `itemencomenda` (`IDItemEncomenda`, `IDEncomenda`, `IDProduto`, `SKU`, `NomeProduto`, `Quantidade`, `PrecoUnitario`, `TaxaIVA`) VALUES
-(11, 4, 1, 'CAM-AZL-M', 'banana', 2, 3.00, 6.00);
+(11, 4, 1, 'CAM-AZL-M', 'banana', 2, 3.00, 6.00),
+(12, 5, 1, 'CAM-AZL-M', 'banana', 1, 3.00, 6.00),
+(13, 6, 1, 'CAM-AZL-M', 'banana', 1, 3.00, 6.00),
+(14, 6, 3, 'CAM-LAZ-K', 'agua', 1, 1.00, 6.00),
+(15, 7, 1, 'CAM-AZL-M', 'banana', 1, 3.00, 6.00),
+(16, 7, 3, 'CAM-LAZ-K', 'agua', 1, 1.00, 6.00),
+(17, 8, 1, 'FRU-BAN-001', 'Banana', 1, 3.00, 6.00),
+(18, 8, 5, 'LEG-CEB-001', 'Cebola', 1, 1.49, 6.00),
+(19, 8, 6, 'LEG-TOM-001', 'Tomate', 1, 2.49, 6.00),
+(20, 8, 7, 'MER-ARR-001', 'Arroz', 2, 1.79, 6.00),
+(21, 8, 8, 'MER-FAR-001', 'Farinha', 1, 1.09, 6.00),
+(22, 8, 10, 'MER-AZE-001', 'Azeite', 2, 6.99, 6.00),
+(23, 8, 11, 'MER-OLE-001', 'Óleo', 1, 2.49, 6.00),
+(24, 8, 15, 'PEI-DOU-FRE-001', 'Dourada fresca', 2, 12.99, 6.00),
+(25, 8, 20, 'BEB-AGS-001', 'Água sem gás', 2, 0.59, 6.00);
+
+-- --------------------------------------------------------
+
+--
+-- Estrutura da tabela `itemlistacompra`
+--
+
+CREATE TABLE `itemlistacompra` (
+  `IDItemListaCompra` int(10) UNSIGNED NOT NULL,
+  `IDListaCompra` int(10) UNSIGNED NOT NULL,
+  `IDProduto` int(10) UNSIGNED NOT NULL,
+  `Quantidade` int(10) UNSIGNED NOT NULL DEFAULT 1
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+--
+-- Extraindo dados da tabela `itemlistacompra`
+--
+
+INSERT INTO `itemlistacompra` (`IDItemListaCompra`, `IDListaCompra`, `IDProduto`, `Quantidade`) VALUES
+(3, 4, 1, 1),
+(4, 4, 3, 1),
+(5, 5, 1, 1),
+(6, 5, 5, 1),
+(7, 5, 6, 1),
+(8, 5, 7, 2),
+(9, 5, 8, 1),
+(10, 5, 10, 2),
+(11, 5, 11, 1),
+(12, 5, 15, 2);
+
+-- --------------------------------------------------------
+
+--
+-- Estrutura da tabela `listacompra`
+--
+
+CREATE TABLE `listacompra` (
+  `IDListaCompra` int(10) UNSIGNED NOT NULL,
+  `IDUtilizador` int(10) UNSIGNED NOT NULL,
+  `Nome` varchar(80) NOT NULL,
+  `DataCriacao` datetime NOT NULL DEFAULT current_timestamp(),
+  `DataAlterado` datetime NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp()
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+--
+-- Extraindo dados da tabela `listacompra`
+--
+
+INSERT INTO `listacompra` (`IDListaCompra`, `IDUtilizador`, `Nome`, `DataCriacao`, `DataAlterado`) VALUES
+(4, 4, 'compra pó mês', '2026-10-29 15:15:53', '2026-10-29 15:47:17'),
+(5, 4, 'ganda piteu', '2026-11-05 14:43:29', '2026-11-05 14:43:47');
 
 -- --------------------------------------------------------
 
@@ -279,7 +416,8 @@ CREATE TABLE `morada` (
 
 INSERT INTO `morada` (`IDMorada`, `IDUtilizador`, `Designacao`, `NomeDestinatario`, `Telemovel`, `Pais`, `Distrito`, `ConcelhoRegiao`, `Rua`, `NumeroPorta`, `NumeroLote`, `CodigoPostal`, `Localidade`, `Predefinida`, `DataCriacao`, `DataAlterado`) VALUES
 (1, 2, 'Casa', 'Cliente Teste', '910000002', 'Portugal', 'Lisboa', 'Lisboa', 'Rua das Flores', '25', '3º Esq', '1200-195', 'Lisboa', 1, '2026-10-21 08:50:07', '2026-10-21 08:50:07'),
-(2, 3, 'CASA', 'NOME', '123456789', 'Portugal', 'lisboa', 'lisboa', 'rua da minha casa', '69', '1', '8273-123', 'lumiar', 1, '2026-10-21 11:14:40', '2026-10-21 11:14:40');
+(2, 3, 'CASA', 'NOME', '123456789', 'Portugal', 'lisboa', 'lisboa', 'rua da minha casa', '69', '1', '8273-123', 'lumiar', 1, '2026-10-21 11:14:40', '2026-10-21 11:14:40'),
+(3, 4, 'CASA', 'Gonçalo Gonçalves', '+351932326789', 'Portugal', 'por aí', 'aqui', 'rua da minha casa', '-1', '67', '8888-888', 'ali', 1, '2026-10-29 10:14:36', '2026-10-29 10:14:36');
 
 -- --------------------------------------------------------
 
@@ -304,7 +442,21 @@ CREATE TABLE `movimentostock` (
 --
 
 INSERT INTO `movimentostock` (`IDMovimento`, `IDProduto`, `Tipo`, `Quantidade`, `StockApos`, `IDEncomenda`, `IDUtilizador`, `Nota`, `DataMovimento`) VALUES
-(13, 1, 'venda', -2, 11, 4, 4, 'Venda na encomenda OC-2026-8766EF15EC61', '2026-10-26 23:09:36');
+(13, 1, 'venda', -2, 11, 4, 4, 'Venda na encomenda OC-2026-8766EF15EC61', '2026-10-26 23:09:36'),
+(14, 1, 'venda', -1, 10, 5, 4, 'Venda na encomenda OC-2026-E1386D4E305E', '2026-10-29 10:08:44'),
+(15, 1, 'venda', -1, 9, 6, 4, 'Venda na encomenda OC-2026-13BAD98A7454', '2026-10-29 15:15:53'),
+(16, 3, 'venda', -1, 9, 6, 4, 'Venda na encomenda OC-2026-13BAD98A7454', '2026-10-29 15:15:53'),
+(17, 1, 'venda', -1, 8, 7, 4, 'Venda na encomenda OC-2026-E0944E46A47D', '2026-10-29 15:16:24'),
+(18, 3, 'venda', -1, 8, 7, 4, 'Venda na encomenda OC-2026-E0944E46A47D', '2026-10-29 15:16:24'),
+(19, 1, 'venda', -1, 10, 8, 4, 'Venda na encomenda OC-2026-6112E172D652', '2026-11-05 14:43:29'),
+(20, 5, 'venda', -1, 19, 8, 4, 'Venda na encomenda OC-2026-6112E172D652', '2026-11-05 14:43:29'),
+(21, 6, 'venda', -1, 19, 8, 4, 'Venda na encomenda OC-2026-6112E172D652', '2026-11-05 14:43:29'),
+(22, 7, 'venda', -2, 18, 8, 4, 'Venda na encomenda OC-2026-6112E172D652', '2026-11-05 14:43:29'),
+(23, 8, 'venda', -1, 19, 8, 4, 'Venda na encomenda OC-2026-6112E172D652', '2026-11-05 14:43:29'),
+(24, 10, 'venda', -2, 18, 8, 4, 'Venda na encomenda OC-2026-6112E172D652', '2026-11-05 14:43:29'),
+(25, 11, 'venda', -1, 19, 8, 4, 'Venda na encomenda OC-2026-6112E172D652', '2026-11-05 14:43:29'),
+(26, 15, 'venda', -2, 18, 8, 4, 'Venda na encomenda OC-2026-6112E172D652', '2026-11-05 14:43:29'),
+(27, 20, 'venda', -2, 18, 8, 4, 'Venda na encomenda OC-2026-6112E172D652', '2026-11-05 14:43:29');
 
 -- --------------------------------------------------------
 
@@ -341,24 +493,25 @@ CREATE TABLE `produto` (
 --
 
 INSERT INTO `produto` (`IDProduto`, `SKU`, `Nome`, `Descricao`, `Marca`, `IDCategoria`, `IDFornecedor`, `Preco`, `PrecoPromocional`, `TaxaIVA`, `Unidade`, `StockQuantidade`, `StockMinimo`, `Alergenios`, `Imagem`, `Destaque`, `Ativo`, `IDCriadoPor`, `DataCriacao`, `IDAlteradoPor`, `DataAlterado`) VALUES
-(1, 'FRU-BAN-001', 'Banana', 'Banana fresca.', NULL, 9, 1, 4.00, 3.00, 6.00, 'kg', 11, 5, NULL, 'imagens/produtos/legumes-frutas/frutas/banana/fruta-banana-catalago.jpg', 0, 1, 4, '2026-10-24 21:34:52', 4, '2026-10-26 23:09:36'),
-(2, 'FRU-PER-001', 'Pera', 'Pera fresca.', NULL, 9, 1, 2.49, NULL, 6.00, 'kg', 20, 5, NULL, 'imagens/produtos/legumes-frutas/frutas/pera/fruta-pera-catalago.jpg', 0, 1, NULL, '2026-11-05 00:00:00', NULL, '2026-11-05 00:00:00'),
-(3, 'LEG-CEB-001', 'Cebola', 'Cebola fresca.', NULL, 10, 1, 1.49, NULL, 6.00, 'kg', 20, 5, NULL, 'imagens/produtos/legumes-frutas/legumes/legumes-cebola-catalago.jpg', 0, 1, NULL, '2026-11-05 00:00:00', NULL, '2026-11-05 00:00:00'),
-(4, 'LEG-TOM-001', 'Tomate', 'Tomate fresco.', NULL, 10, 1, 2.49, NULL, 6.00, 'kg', 20, 5, NULL, 'imagens/produtos/legumes-frutas/legumes/legumes-tomate-catalago.jpg', 0, 1, NULL, '2026-11-05 00:00:00', NULL, '2026-11-05 00:00:00'),
-(5, 'MER-ARR-001', 'Arroz', 'Arroz.', NULL, 11, 3, 1.79, NULL, 6.00, '1 kg', 20, 5, NULL, 'imagens/produtos/mercearia/arroz-massa-farinha/arroz/mercearia-arroz-catalago.jpg', 0, 1, NULL, '2026-11-05 00:00:00', NULL, '2026-11-05 00:00:00'),
-(6, 'MER-FAR-001', 'Farinha', 'Farinha de trigo.', NULL, 11, 3, 1.09, NULL, 6.00, '1 kg', 20, 5, 'Glúten', 'imagens/produtos/mercearia/arroz-massa-farinha/farinhas/mercearia-farinha-catalago.jpg', 0, 1, NULL, '2026-11-05 00:00:00', NULL, '2026-11-05 00:00:00'),
-(7, 'MER-MAS-001', 'Massa', 'Massa seca.', NULL, 11, 3, 0.99, NULL, 6.00, '500 g', 20, 5, 'Glúten', 'imagens/produtos/mercearia/arroz-massa-farinha/massa/mercearia-massa-catalago.jpg', 0, 1, NULL, '2026-11-05 00:00:00', NULL, '2026-11-05 00:00:00'),
-(8, 'MER-AZE-001', 'Azeite', 'Azeite.', NULL, 12, 3, 6.99, NULL, 6.00, '750 ml', 20, 5, NULL, 'imagens/produtos/mercearia/azeite-oleo/azeite/mercearia-azeite-catalago.jpg', 0, 1, NULL, '2026-11-05 00:00:00', NULL, '2026-11-05 00:00:00'),
-(9, 'MER-OLE-001', 'Óleo', 'Óleo alimentar.', NULL, 12, 3, 2.49, NULL, 6.00, '1 l', 20, 5, NULL, 'imagens/produtos/mercearia/azeite-oleo/oleo/mercearia-oleo-catalago.jpg', 0, 1, NULL, '2026-11-05 00:00:00', NULL, '2026-11-05 00:00:00'),
-(10, 'PEI-SAL-CNG-001', 'Salmão congelado', 'Salmão congelado.', NULL, 8, NULL, 9.99, NULL, 6.00, 'kg', 20, 5, NULL, 'imagens/produtos/peixe/peixe congelado/salmao/peixe-salmao_congelado-catalago.jpg', 0, 1, NULL, '2026-11-05 00:00:00', NULL, '2026-11-05 00:00:00'),
-(11, 'PEI-DOU-CNG-001', 'Dourada congelada', 'Dourada congelada.', NULL, 8, NULL, 7.99, NULL, 6.00, 'kg', 20, 5, NULL, 'imagens/produtos/peixe/peixe congelado/dourada/peixe-dourada_congelado-catalago.jpg', 0, 1, NULL, '2026-11-05 00:00:00', NULL, '2026-11-05 00:00:00'),
-(12, 'PEI-SAL-FRE-001', 'Salmão fresco', 'Salmão fresco.', NULL, 4, NULL, 18.99, NULL, 6.00, 'kg', 20, 5, NULL, 'imagens/produtos/peixe/peixe fresco/salmao/peixe-salmao_fresco-catalago.jpg', 0, 1, NULL, '2026-11-05 00:00:00', NULL, '2026-11-05 00:00:00'),
-(13, 'PEI-DOU-FRE-001', 'Dourada fresca', 'Dourada fresca.', NULL, 4, NULL, 12.99, NULL, 6.00, 'kg', 20, 5, NULL, 'imagens/produtos/peixe/peixe fresco/dourada/peixe-dourada_fresco-catalago.jpg', 0, 1, NULL, '2026-11-05 00:00:00', NULL, '2026-11-05 00:00:00'),
-(14, 'TAL-FRA-001', 'Frango', 'Frango.', NULL, 3, 1, 5.99, NULL, 6.00, 'kg', 20, 5, NULL, 'imagens/produtos/carne/frango/img-frango-catalago.jpg', 0, 1, NULL, '2026-11-05 00:00:00', NULL, '2026-11-05 00:00:00'),
-(15, 'TAL-PER-001', 'Peru', 'Peru.', NULL, 3, 1, 8.49, NULL, 6.00, 'kg', 20, 5, NULL, 'imagens/produtos/carne/peru/img-peru-catalago.jpg', 0, 1, NULL, '2026-11-05 00:00:00', NULL, '2026-11-05 00:00:00'),
-(16, 'TAL-POR-001', 'Porco', 'Carne de porco.', NULL, 3, 1, 6.99, NULL, 6.00, 'kg', 20, 5, NULL, 'imagens/produtos/carne/porco/img-porco-catalago.jpg', 0, 1, NULL, '2026-11-05 00:00:00', NULL, '2026-11-05 00:00:00'),
-(17, 'BEB-AGC-001', 'Água com gás', 'Água com gás.', NULL, 13, 3, 0.79, NULL, 6.00, '1,5 l', 20, 5, NULL, 'imagens/produtos/bebidas/aguas/agua com gas/bebidas-agua_comgas-catalago.jpg', 0, 1, NULL, '2026-11-05 00:00:00', NULL, '2026-11-05 00:00:00'),
-(18, 'BEB-AGS-001', 'Água sem gás', 'Água sem gás.', NULL, 13, 3, 0.59, NULL, 6.00, '1,5 l', 20, 5, NULL, 'imagens/produtos/bebidas/aguas/agua sem gas/bebidas-agua_semgas-catalago.jpg', 0, 1, NULL, '2026-11-05 00:00:00', NULL, '2026-11-05 00:00:00');
+(1, 'FRU-BAN-001', 'Banana', 'Banana fresca.', NULL, 9, 1, 4.00, 3.00, 6.00, 'kg', 10, 5, NULL, 'imagens/produtos/legumes-frutas/frutas/banana/fruta-banana-catalago.jpg', 0, 1, 4, '2026-10-24 21:34:52', 4, '2026-11-05 14:43:29'),
+(3, 'CAM-LAZ-K', 'agua', 'qqqqqqq', 'Watah', 13, NULL, 2.00, 1.00, 6.00, 'un', 8, 3, 'aguafobico?', 'imagens/produtos/uploads/produto-3/cartao-286530252e032f6352983cdb.jpg', 0, 0, 4, '2026-10-29 15:08:09', 4, '2026-11-05 14:42:34'),
+(4, 'FRU-PER-001', 'Pera', 'Pera fresca.', NULL, 9, 1, 2.49, NULL, 6.00, 'kg', 20, 5, NULL, 'imagens/produtos/legumes-frutas/frutas/pera/fruta-pera-catalago.jpg', 0, 1, NULL, '2026-11-05 14:42:20', NULL, '2026-11-05 14:42:20'),
+(5, 'LEG-CEB-001', 'Cebola', 'Cebola fresca.', NULL, 10, 1, 1.49, NULL, 6.00, 'kg', 19, 5, NULL, 'imagens/produtos/legumes-frutas/legumes/legumes-cebola-catalago.jpg', 0, 1, NULL, '2026-11-05 14:42:20', NULL, '2026-11-05 14:43:29'),
+(6, 'LEG-TOM-001', 'Tomate', 'Tomate fresco.', NULL, 10, 1, 2.49, NULL, 6.00, 'kg', 19, 5, NULL, 'imagens/produtos/legumes-frutas/legumes/legumes-tomate-catalago.jpg', 0, 1, NULL, '2026-11-05 14:42:20', NULL, '2026-11-05 14:43:29'),
+(7, 'MER-ARR-001', 'Arroz', 'Arroz.', NULL, 11, 3, 1.79, NULL, 6.00, '1 kg', 18, 5, NULL, 'imagens/produtos/mercearia/arroz-massa-farinha/arroz/mercearia-arroz-catalago.jpg', 0, 1, NULL, '2026-11-05 14:42:20', NULL, '2026-11-05 14:43:29'),
+(8, 'MER-FAR-001', 'Farinha', 'Farinha de trigo.', NULL, 11, 3, 1.09, NULL, 6.00, '1 kg', 19, 5, 'Glúten', 'imagens/produtos/mercearia/arroz-massa-farinha/farinhas/mercearia-farinha-catalago.jpg', 0, 1, NULL, '2026-11-05 14:42:20', NULL, '2026-11-05 14:43:29'),
+(9, 'MER-MAS-001', 'Massa', 'Massa seca.', NULL, 11, 3, 0.99, NULL, 6.00, '500 g', 20, 5, 'Glúten', 'imagens/produtos/mercearia/arroz-massa-farinha/massa/mercearia-massa-catalago.jpg', 0, 1, NULL, '2026-11-05 14:42:20', NULL, '2026-11-05 14:42:20'),
+(10, 'MER-AZE-001', 'Azeite', 'Azeite.', NULL, 12, 3, 6.99, NULL, 6.00, '750 ml', 18, 5, NULL, 'imagens/produtos/mercearia/azeite-oleo/azeite/mercearia-azeite-catalago.jpg', 0, 1, NULL, '2026-11-05 14:42:20', NULL, '2026-11-05 14:43:29'),
+(11, 'MER-OLE-001', 'Óleo', 'Óleo alimentar.', NULL, 12, 3, 2.49, NULL, 6.00, '1 l', 19, 5, NULL, 'imagens/produtos/mercearia/azeite-oleo/oleo/mercearia-oleo-catalago.jpg', 0, 1, NULL, '2026-11-05 14:42:20', NULL, '2026-11-05 14:43:29'),
+(12, 'PEI-SAL-CNG-001', 'Salmão congelado', 'Salmão congelado.', NULL, 8, NULL, 9.99, NULL, 6.00, 'kg', 20, 5, NULL, 'imagens/produtos/peixe/peixe congelado/salmao/peixe-salmao_congelado-catalago.jpg', 0, 1, NULL, '2026-11-05 14:42:20', NULL, '2026-11-05 14:42:20'),
+(13, 'PEI-DOU-CNG-001', 'Dourada congelada', 'Dourada congelada.', NULL, 8, NULL, 7.99, NULL, 6.00, 'kg', 20, 5, NULL, 'imagens/produtos/peixe/peixe congelado/dourada/peixe-dourada_congelado-catalago.jpg', 0, 1, NULL, '2026-11-05 14:42:20', NULL, '2026-11-05 14:42:20'),
+(14, 'PEI-SAL-FRE-001', 'Salmão fresco', 'Salmão fresco.', NULL, 4, NULL, 18.99, NULL, 6.00, 'kg', 20, 5, NULL, 'imagens/produtos/peixe/peixe fresco/salmao/peixe-salmao_fresco-catalago.jpg', 0, 1, NULL, '2026-11-05 14:42:20', NULL, '2026-11-05 14:42:20'),
+(15, 'PEI-DOU-FRE-001', 'Dourada fresca', 'Dourada fresca.', NULL, 4, NULL, 12.99, NULL, 6.00, 'kg', 18, 5, NULL, 'imagens/produtos/peixe/peixe fresco/dourada/peixe-dourada_fresco-catalago.jpg', 0, 1, NULL, '2026-11-05 14:42:20', NULL, '2026-11-05 14:43:29'),
+(16, 'TAL-FRA-001', 'Frango', 'Frango.', NULL, 3, 1, 5.99, NULL, 6.00, 'kg', 20, 5, NULL, 'imagens/produtos/carne/frango/img-frango-catalago.jpg', 0, 1, NULL, '2026-11-05 14:42:20', NULL, '2026-11-05 14:42:20'),
+(17, 'TAL-PER-001', 'Peru', 'Peru.', NULL, 3, 1, 8.49, NULL, 6.00, 'kg', 20, 5, NULL, 'imagens/produtos/carne/peru/img-peru-catalago.jpg', 0, 1, NULL, '2026-11-05 14:42:20', NULL, '2026-11-05 14:42:20'),
+(18, 'TAL-POR-001', 'Porco', 'Carne de porco.', NULL, 3, 1, 6.99, NULL, 6.00, 'kg', 20, 5, NULL, 'imagens/produtos/carne/porco/img-porco-catalago.jpg', 0, 1, NULL, '2026-11-05 14:42:20', NULL, '2026-11-05 14:42:20'),
+(19, 'BEB-AGC-001', 'Água com gás', 'Água com gás.', NULL, 13, 3, 0.79, NULL, 6.00, '1,5 l', 20, 5, NULL, 'imagens/produtos/bebidas/aguas/agua com gas/bebidas-agua_comgas-catalago.jpg', 0, 1, NULL, '2026-11-05 14:42:20', NULL, '2026-11-05 14:42:20'),
+(20, 'BEB-AGS-001', 'Água sem gás', 'Água sem gás.', NULL, 13, 3, 0.57, NULL, 6.00, '1,5 l', 18, 5, NULL, 'imagens/produtos/bebidas/aguas/agua sem gas/bebidas-agua_semgas-catalago.jpg', 0, 1, NULL, '2026-11-05 14:42:20', 4, '2026-11-19 15:01:41');
 
 -- --------------------------------------------------------
 
@@ -378,30 +531,33 @@ CREATE TABLE `produtoimagem` (
 --
 
 INSERT INTO `produtoimagem` (`IDProdutoImagem`, `IDProduto`, `Caminho`, `Ordem`) VALUES
-(1, 1, 'imagens/produtos/legumes-frutas/frutas/banana/fruta-banana-1.jpg', 0),
-(2, 1, 'imagens/produtos/legumes-frutas/frutas/banana/fruta-banana-2.jpg', 1),
-(3, 2, 'imagens/produtos/legumes-frutas/frutas/pera/fruta-pera-1.jpg', 0),
-(4, 3, 'imagens/produtos/legumes-frutas/legumes/legumes-cebola-1.jpg', 0),
-(5, 4, 'imagens/produtos/legumes-frutas/legumes/legumes-tomate-1.jpg', 0),
-(6, 4, 'imagens/produtos/legumes-frutas/legumes/legumes-tomate-2.jpg', 1),
-(7, 5, 'imagens/produtos/mercearia/arroz-massa-farinha/arroz/mercearia-arroz-1.jpg', 0),
-(8, 6, 'imagens/produtos/mercearia/arroz-massa-farinha/farinhas/mercearia-farinha-1.jpg', 0),
-(9, 7, 'imagens/produtos/mercearia/arroz-massa-farinha/massa/mercearia-massa-1.jpg', 0),
-(10, 8, 'imagens/produtos/mercearia/azeite-oleo/azeite/mercearia-azeite-1.jpg', 0),
-(11, 9, 'imagens/produtos/mercearia/azeite-oleo/oleo/mercearia-oleo-1.jpg', 0),
-(12, 10, 'imagens/produtos/peixe/peixe congelado/salmao/peixe-salmao_congelado-1.jpg', 0),
-(13, 10, 'imagens/produtos/peixe/peixe congelado/salmao/peixe-salmao_congelado-2.jpg', 1),
-(14, 11, 'imagens/produtos/peixe/peixe congelado/dourada/peixe-dourada_congelado-1.jpg', 0),
-(15, 12, 'imagens/produtos/peixe/peixe fresco/salmao/peixe-salmao_fresco-1.jpg', 0),
-(16, 13, 'imagens/produtos/peixe/peixe fresco/dourada/peixe-dourada_fresco-1.jpg', 0),
-(17, 14, 'imagens/produtos/carne/frango/img-frango-1.jpg', 0),
-(18, 15, 'imagens/produtos/carne/peru/img-peru-1.jpg', 0),
-(19, 15, 'imagens/produtos/carne/peru/img-peru-2.jpg', 1),
-(20, 15, 'imagens/produtos/carne/peru/img-peru-3.jpg', 2),
-(21, 16, 'imagens/produtos/carne/porco/img-porco-1.jpg', 0),
-(22, 17, 'imagens/produtos/bebidas/aguas/agua com gas/bebidas-agua_comgas-1.jpg', 0),
-(23, 17, 'imagens/produtos/bebidas/aguas/agua com gas/bebidas-agua_comgas-2.jpg', 1),
-(24, 18, 'imagens/produtos/bebidas/aguas/agua sem gas/bebidas-agua_semgas-1.jpg', 0);
+(1, 1, 'imagens/produtos/uploads/produto-1/destaque-1e63558d1a7ffd31a06ca12a.jpg', 0),
+(2, 1, 'imagens/produtos/uploads/produto-1/destaque-15e801bdcea75ab68104afb9.jpg', 1),
+(3, 3, 'imagens/produtos/uploads/produto-3/destaque-eeaa71d70a0be289176ee981.jpg', 0),
+(4, 19, 'imagens/produtos/bebidas/aguas/agua com gas/bebidas-agua_comgas-2.jpg', 1),
+(5, 19, 'imagens/produtos/bebidas/aguas/agua com gas/bebidas-agua_comgas-1.jpg', 0),
+(6, 20, 'imagens/produtos/bebidas/aguas/agua sem gas/bebidas-agua_semgas-1.jpg', 0),
+(7, 1, 'imagens/produtos/legumes-frutas/frutas/banana/fruta-banana-2.jpg', 1),
+(8, 1, 'imagens/produtos/legumes-frutas/frutas/banana/fruta-banana-1.jpg', 0),
+(9, 4, 'imagens/produtos/legumes-frutas/frutas/pera/fruta-pera-1.jpg', 0),
+(10, 5, 'imagens/produtos/legumes-frutas/legumes/legumes-cebola-1.jpg', 0),
+(11, 6, 'imagens/produtos/legumes-frutas/legumes/legumes-tomate-2.jpg', 1),
+(12, 6, 'imagens/produtos/legumes-frutas/legumes/legumes-tomate-1.jpg', 0),
+(13, 7, 'imagens/produtos/mercearia/arroz-massa-farinha/arroz/mercearia-arroz-1.jpg', 0),
+(14, 10, 'imagens/produtos/mercearia/azeite-oleo/azeite/mercearia-azeite-1.jpg', 0),
+(15, 8, 'imagens/produtos/mercearia/arroz-massa-farinha/farinhas/mercearia-farinha-1.jpg', 0),
+(16, 9, 'imagens/produtos/mercearia/arroz-massa-farinha/massa/mercearia-massa-1.jpg', 0),
+(17, 11, 'imagens/produtos/mercearia/azeite-oleo/oleo/mercearia-oleo-1.jpg', 0),
+(18, 13, 'imagens/produtos/peixe/peixe congelado/dourada/peixe-dourada_congelado-1.jpg', 0),
+(19, 15, 'imagens/produtos/peixe/peixe fresco/dourada/peixe-dourada_fresco-1.jpg', 0),
+(20, 12, 'imagens/produtos/peixe/peixe congelado/salmao/peixe-salmao_congelado-2.jpg', 1),
+(21, 12, 'imagens/produtos/peixe/peixe congelado/salmao/peixe-salmao_congelado-1.jpg', 0),
+(22, 14, 'imagens/produtos/peixe/peixe fresco/salmao/peixe-salmao_fresco-1.jpg', 0),
+(23, 16, 'imagens/produtos/carne/frango/img-frango-1.jpg', 0),
+(24, 17, 'imagens/produtos/carne/peru/img-peru-3.jpg', 2),
+(25, 17, 'imagens/produtos/carne/peru/img-peru-2.jpg', 1),
+(26, 17, 'imagens/produtos/carne/peru/img-peru-1.jpg', 0),
+(27, 18, 'imagens/produtos/carne/porco/img-porco-1.jpg', 0);
 
 -- --------------------------------------------------------
 
@@ -434,6 +590,7 @@ CREATE TABLE `utilizador` (
   `Tipo` enum('cliente','admin','funcionario') NOT NULL DEFAULT 'cliente',
   `Telemovel` varchar(20) DEFAULT NULL,
   `NIF` char(9) DEFAULT NULL,
+  `LimiteCompra` decimal(10,2) DEFAULT NULL,
   `DataNascimento` date DEFAULT NULL,
   `EmailVerificado` tinyint(1) NOT NULL DEFAULT 0,
   `Ativo` tinyint(1) NOT NULL DEFAULT 1,
@@ -450,7 +607,8 @@ INSERT INTO `utilizador` (`IDUtilizador`, `Nome`, `Username`, `Email`, `Password
 (1, 'Administrador', 'admin', 'admin@ocantinho.local', '$2y$10$OLJTgBnTX1DDidz7AdHk/etaDXZT12qj7t9Ik7B14e.vvbBnYFOWm', 'admin', '910000001', NULL, NULL, 1, 1, NULL, '2026-10-21 08:50:07', '2026-10-21 08:50:07'),
 (2, 'Cliente Teste', 'cliente.teste', 'cliente@ocantinho.local', '$2y$10$4hTqe3oAWT3tCMJ8xGVBaewJaYmabqBo3W3WQUyF6slB5OLCAyaMG', 'cliente', '910000002', NULL, NULL, 1, 1, NULL, '2026-10-21 08:50:07', '2026-10-21 08:50:07'),
 (3, 'nome', 'testador', 'ola@exemplo.com', '$2y$10$QOuZCOzZliwO6pGv/k8ExugWET2Xok2m2AdfKOly7rDbQgt01hQnm', 'cliente', '123456789', '187267351', '2026-09-30', 0, 1, '2026-10-21 11:12:34', '2026-10-21 10:49:49', '2026-10-21 11:13:39'),
-(4, 'Gonçalo Gonçalves', 'gouxalu', 'goncalohero@gmail.com', '$2y$10$4XC/84tQjHHH3mxc7ID2sO4lGzm3Uk.lqjkuZ3D5cRQOY17zfDJ.q', 'admin', '932326789324789', '378942165', '2026-10-23', 1, 1, '2026-10-24 09:43:19', '2026-10-24 09:29:06', '2026-10-24 09:43:19');
+(4, 'Gonçalo Gonçalves', 'gouxalu', 'goncalohero@gmail.com', '$2y$10$4XC/84tQjHHH3mxc7ID2sO4lGzm3Uk.lqjkuZ3D5cRQOY17zfDJ.q', 'admin', '932326789324789', '378942165', '2026-10-23', 1, 1, '2026-11-26 14:34:02', '2026-10-24 09:29:06', '2026-11-26 14:34:02'),
+(5, 'aaaaa', 'aaaaa', 'aaa@gmail.com', '$2y$10$0e/ce1SwhQrAjCFV9/4JFeOb8kjc.lU/K7JVBOid.D1bUi8EJB/uO', 'cliente', '89727892131313213', '123131133', NULL, 0, 1, '2026-11-05 15:18:10', '2026-11-05 15:18:00', '2026-11-05 15:18:10');
 
 -- --------------------------------------------------------
 
@@ -581,6 +739,16 @@ CREATE ALGORITHM=UNDEFINED DEFINER=`root`@`localhost` SQL SECURITY DEFINER VIEW 
 --
 
 --
+-- Índices para tabela `agendamentocompra`
+--
+ALTER TABLE `agendamentocompra`
+  ADD PRIMARY KEY (`IDAgendamento`),
+  ADD KEY `idx_agendamento_execucao` (`Estado`,`DataProxima`),
+  ADD KEY `idx_agendamento_utilizador` (`IDUtilizador`,`Estado`),
+  ADD KEY `fk_agendamento_lista` (`IDListaCompra`),
+  ADD KEY `fk_agendamento_morada` (`IDMorada`);
+
+--
 -- Índices para tabela `carrinho`
 --
 ALTER TABLE `carrinho`
@@ -604,7 +772,8 @@ ALTER TABLE `encomenda`
   ADD KEY `ix_encomenda_utilizador` (`IDUtilizador`,`DataCriacao`),
   ADD KEY `ix_encomenda_estado` (`Estado`,`DataCriacao`),
   ADD KEY `fk_encomenda_alterado_por` (`IDAlteradoPor`),
-  ADD KEY `ix_encomenda_gastos` (`IDUtilizador`,`EstadoPagamento`,`DataPagamento`);
+  ADD KEY `ix_encomenda_gastos` (`IDUtilizador`,`EstadoPagamento`,`DataPagamento`),
+  ADD KEY `idx_encomenda_agendamento` (`IDAgendamento`);
 
 --
 -- Índices para tabela `fornecedor`
@@ -644,6 +813,21 @@ ALTER TABLE `itemencomenda`
   ADD PRIMARY KEY (`IDItemEncomenda`),
   ADD UNIQUE KEY `uq_itemencomenda_produto` (`IDEncomenda`,`IDProduto`),
   ADD KEY `ix_itemencomenda_produto` (`IDProduto`);
+
+--
+-- Índices para tabela `itemlistacompra`
+--
+ALTER TABLE `itemlistacompra`
+  ADD PRIMARY KEY (`IDItemListaCompra`),
+  ADD UNIQUE KEY `uq_item_lista_produto` (`IDListaCompra`,`IDProduto`),
+  ADD KEY `fk_item_lista_produto` (`IDProduto`);
+
+--
+-- Índices para tabela `listacompra`
+--
+ALTER TABLE `listacompra`
+  ADD PRIMARY KEY (`IDListaCompra`),
+  ADD KEY `idx_lista_compra_utilizador` (`IDUtilizador`,`DataAlterado`);
 
 --
 -- Índices para tabela `morada`
@@ -703,10 +887,16 @@ ALTER TABLE `utilizador`
 --
 
 --
+-- AUTO_INCREMENT de tabela `agendamentocompra`
+--
+ALTER TABLE `agendamentocompra`
+  MODIFY `IDAgendamento` int(10) UNSIGNED NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=3;
+
+--
 -- AUTO_INCREMENT de tabela `carrinho`
 --
 ALTER TABLE `carrinho`
-  MODIFY `IDCarrinho` int(10) UNSIGNED NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=3;
+  MODIFY `IDCarrinho` int(10) UNSIGNED NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=4;
 
 --
 -- AUTO_INCREMENT de tabela `categoria`
@@ -730,13 +920,13 @@ ALTER TABLE `fornecedor`
 -- AUTO_INCREMENT de tabela `gastocompra`
 --
 ALTER TABLE `gastocompra`
-  MODIFY `IDGastoCompra` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=9;
+  MODIFY `IDGastoCompra` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=12;
 
 --
 -- AUTO_INCREMENT de tabela `historicoestadoencomenda`
 --
 ALTER TABLE `historicoestadoencomenda`
-  MODIFY `IDHistorico` int(10) UNSIGNED NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=10;
+  MODIFY `IDHistorico` int(10) UNSIGNED NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=24;
 
 --
 -- AUTO_INCREMENT de tabela `itemcarrinho`
@@ -751,28 +941,40 @@ ALTER TABLE `itemencomenda`
   MODIFY `IDItemEncomenda` int(10) UNSIGNED NOT NULL AUTO_INCREMENT;
 
 --
+-- AUTO_INCREMENT de tabela `itemlistacompra`
+--
+ALTER TABLE `itemlistacompra`
+  MODIFY `IDItemListaCompra` int(10) UNSIGNED NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=14;
+
+--
+-- AUTO_INCREMENT de tabela `listacompra`
+--
+ALTER TABLE `listacompra`
+  MODIFY `IDListaCompra` int(10) UNSIGNED NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=6;
+
+--
 -- AUTO_INCREMENT de tabela `morada`
 --
 ALTER TABLE `morada`
-  MODIFY `IDMorada` int(10) UNSIGNED NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=3;
+  MODIFY `IDMorada` int(10) UNSIGNED NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=4;
 
 --
 -- AUTO_INCREMENT de tabela `movimentostock`
 --
 ALTER TABLE `movimentostock`
-  MODIFY `IDMovimento` int(10) UNSIGNED NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=14;
+  MODIFY `IDMovimento` int(10) UNSIGNED NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=28;
 
 --
 -- AUTO_INCREMENT de tabela `produto`
 --
 ALTER TABLE `produto`
-  MODIFY `IDProduto` int(10) UNSIGNED NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=19;
+  MODIFY `IDProduto` int(10) UNSIGNED NOT NULL AUTO_INCREMENT;
 
 --
 -- AUTO_INCREMENT de tabela `produtoimagem`
 --
 ALTER TABLE `produtoimagem`
-  MODIFY `IDProdutoImagem` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=25;
+  MODIFY `IDProdutoImagem` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=28;
 
 --
 -- AUTO_INCREMENT de tabela `tokenutilizador`
@@ -784,11 +986,19 @@ ALTER TABLE `tokenutilizador`
 -- AUTO_INCREMENT de tabela `utilizador`
 --
 ALTER TABLE `utilizador`
-  MODIFY `IDUtilizador` int(10) UNSIGNED NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=5;
+  MODIFY `IDUtilizador` int(10) UNSIGNED NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=6;
 
 --
 -- Restrições para despejos de tabelas
 --
+
+--
+-- Limitadores para a tabela `agendamentocompra`
+--
+ALTER TABLE `agendamentocompra`
+  ADD CONSTRAINT `fk_agendamento_lista` FOREIGN KEY (`IDListaCompra`) REFERENCES `listacompra` (`IDListaCompra`) ON DELETE CASCADE ON UPDATE CASCADE,
+  ADD CONSTRAINT `fk_agendamento_morada` FOREIGN KEY (`IDMorada`) REFERENCES `morada` (`IDMorada`) ON DELETE SET NULL ON UPDATE CASCADE,
+  ADD CONSTRAINT `fk_agendamento_utilizador` FOREIGN KEY (`IDUtilizador`) REFERENCES `utilizador` (`IDUtilizador`) ON DELETE CASCADE ON UPDATE CASCADE;
 
 --
 -- Limitadores para a tabela `carrinho`
@@ -806,6 +1016,7 @@ ALTER TABLE `categoria`
 -- Limitadores para a tabela `encomenda`
 --
 ALTER TABLE `encomenda`
+  ADD CONSTRAINT `fk_encomenda_agendamento` FOREIGN KEY (`IDAgendamento`) REFERENCES `agendamentocompra` (`IDAgendamento`) ON DELETE SET NULL ON UPDATE CASCADE,
   ADD CONSTRAINT `fk_encomenda_alterado_por` FOREIGN KEY (`IDAlteradoPor`) REFERENCES `utilizador` (`IDUtilizador`) ON DELETE SET NULL ON UPDATE CASCADE,
   ADD CONSTRAINT `fk_encomenda_utilizador` FOREIGN KEY (`IDUtilizador`) REFERENCES `utilizador` (`IDUtilizador`) ON UPDATE CASCADE;
 
@@ -829,6 +1040,19 @@ ALTER TABLE `itemcarrinho`
 ALTER TABLE `itemencomenda`
   ADD CONSTRAINT `fk_itemencomenda_encomenda` FOREIGN KEY (`IDEncomenda`) REFERENCES `encomenda` (`IDEncomenda`) ON DELETE CASCADE ON UPDATE CASCADE,
   ADD CONSTRAINT `fk_itemencomenda_produto` FOREIGN KEY (`IDProduto`) REFERENCES `produto` (`IDProduto`) ON UPDATE CASCADE;
+
+--
+-- Limitadores para a tabela `itemlistacompra`
+--
+ALTER TABLE `itemlistacompra`
+  ADD CONSTRAINT `fk_item_lista_lista` FOREIGN KEY (`IDListaCompra`) REFERENCES `listacompra` (`IDListaCompra`) ON DELETE CASCADE ON UPDATE CASCADE,
+  ADD CONSTRAINT `fk_item_lista_produto` FOREIGN KEY (`IDProduto`) REFERENCES `produto` (`IDProduto`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+--
+-- Limitadores para a tabela `listacompra`
+--
+ALTER TABLE `listacompra`
+  ADD CONSTRAINT `fk_lista_compra_utilizador` FOREIGN KEY (`IDUtilizador`) REFERENCES `utilizador` (`IDUtilizador`) ON DELETE CASCADE ON UPDATE CASCADE;
 
 --
 -- Limitadores para a tabela `morada`

@@ -13,7 +13,8 @@ agendamentos_compras_preparar($pdo);
 try {
     $resultado = agendamentos_processar($pdo, date('Y-m-d'));
     printf(
-        "Agendamentos processados. Ocorrencias a aguardar aprovacao: %d; ignoradas: %d.%s",
+        "Agendamentos processados. Renovadas automaticamente: %d; a aguardar aprovacao: %d; ignoradas: %d.%s",
+        $resultado['renovadas_automaticamente'],
         $resultado['aguardam_aprovacao'],
         $resultado['ignoradas'],
         PHP_EOL

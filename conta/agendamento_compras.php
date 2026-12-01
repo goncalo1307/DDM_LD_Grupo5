@@ -1,11 +1,14 @@
 <?php
 
+require_once __DIR__ . '/gastos.php';
+
 function agendamentos_compras_preparar(PDO $pdo): void {
     static $preparada = false;
     if ($preparada) {
         return;
     }
 
+    gastos_limite_preparar($pdo);
     listas_compras_preparar($pdo);
     $pdo->exec(
         'CREATE TABLE IF NOT EXISTS AgendamentoCompra (
@@ -28,6 +31,7 @@ function agendamentos_compras_preparar(PDO $pdo): void {
             MetodoPagamento ENUM(\'mbway\', \'multibanco\', \'cartao\', \'paypal\', \'pagamento_entrega\') NOT NULL,
             Estado ENUM(\'ativo\', \'aguardar_aprovacao\', \'aguardar_confirmacao\', \'cancelado\') NOT NULL DEFAULT \'ativo\',
             ComprasDesdeConfirmacao TINYINT UNSIGNED NOT NULL DEFAULT 0,
+            HashUltimaAprovacao CHAR(64) DEFAULT NULL,
             NumeroUltimaEncomenda VARCHAR(20) DEFAULT NULL,
             UltimoResultado VARCHAR(500) DEFAULT NULL,
             DataUltimaExecucao DATETIME DEFAULT NULL,
@@ -59,6 +63,33 @@ function agendamentos_compras_preparar(PDO $pdo): void {
              NOT NULL DEFAULT \'ativo\''
         );
     }
+
+    $stmt = $pdo->query("SHOW COLUMNS FROM AgendamentoCompra LIKE 'HashUltimaAprovacao'");
+    if (!$stmt->fetch()) {
+        $pdo->exec('ALTER TABLE AgendamentoCompra ADD HashUltimaAprovacao CHAR(64) DEFAULT NULL AFTER ComprasDesdeConfirmacao');
+    }
+
+    $stmt = $pdo->query("SHOW COLUMNS FROM Encomenda LIKE 'IDAgendamento'");
+    if (!$stmt->fetch()) {
+        $pdo->exec(
+            'ALTER TABLE Encomenda
+             ADD IDAgendamento INT UNSIGNED DEFAULT NULL,
+             ADD NumeroCompraAgendada TINYINT UNSIGNED DEFAULT NULL,
+             ADD INDEX idx_encomenda_agendamento (IDAgendamento),
+             ADD CONSTRAINT fk_encomenda_agendamento
+                 FOREIGN KEY (IDAgendamento) REFERENCES AgendamentoCompra (IDAgendamento)
+                 ON DELETE SET NULL ON UPDATE CASCADE'
+        );
+    }
+
+    $pdo->exec(
+        'UPDATE Encomenda e
+         INNER JOIN AgendamentoCompra a
+             ON BINARY a.NumeroUltimaEncomenda = BINARY e.NumeroEncomenda
+         SET e.IDAgendamento = a.IDAgendamento,
+             e.NumeroCompraAgendada = a.ComprasDesdeConfirmacao
+         WHERE e.IDAgendamento IS NULL'
+    );
 
     $preparada = true;
 }
@@ -167,13 +198,15 @@ function agendamento_criar_encomenda(PDO $pdo, array $agendamento, array $previs
     }
 
     $numeroEncomenda = 'OC-' . date('Y') . '-' . strtoupper(bin2hex(random_bytes(6)));
+    $numeroCompraAgendada = (int) $agendamento['ComprasDesdeConfirmacao'] + 1;
     $pdo->prepare(
         'INSERT INTO Encomenda
             (NumeroEncomenda, IDUtilizador, Estado, EntregaNome, EntregaTelemovel,
              EntregaMorada, EntregaCodigoPostal, EntregaLocalidade, EntregaConcelhoRegiao,
              EntregaDistrito, EntregaPais, NifFatura, Subtotal, CustoEnvio, Total,
-             MetodoPagamento, EstadoPagamento, DataPagamento, NotasCliente, DataEntregaPrevista)
-         VALUES (?, ?, \'pedido\', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, \'pendente\', NULL, ?, ?)'
+             MetodoPagamento, EstadoPagamento, DataPagamento, NotasCliente, DataEntregaPrevista,
+             IDAgendamento, NumeroCompraAgendada)
+         VALUES (?, ?, \'pedido\', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, \'pendente\', NULL, ?, ?, ?, ?)'
     )->execute([
         $numeroEncomenda,
         (int) $agendamento['IDUtilizador'],
@@ -190,8 +223,10 @@ function agendamento_criar_encomenda(PDO $pdo, array $agendamento, array $previs
         number_format($previsao['custo_envio'], 2, '.', ''),
         number_format($previsao['total'], 2, '.', ''),
         $agendamento['MetodoPagamento'],
-        'Encomenda recorrente confirmada pelo cliente; pagamento por confirmar.',
+        'Encomenda recorrente baseada no conteúdo previamente aprovado; pagamento por confirmar.',
         $dataEntrega,
+        (int) $agendamento['IDAgendamento'],
+        $numeroCompraAgendada,
     ]);
     $idEncomenda = (int) $pdo->lastInsertId();
 
@@ -244,7 +279,7 @@ function agendamento_criar_encomenda(PDO $pdo, array $agendamento, array $previs
     )->execute([
         $idEncomenda,
         (int) $agendamento['IDUtilizador'],
-        'Encomenda recorrente criada após confirmação do cliente.',
+        'Encomenda recorrente criada com base no conteúdo previamente confirmado.',
     ]);
 
     return $numeroEncomenda;
@@ -259,7 +294,11 @@ function agendamentos_processar(PDO $pdo, string $hoje): array {
     );
     $stmt->execute([$hoje]);
     $ids = array_map('intval', $stmt->fetchAll(PDO::FETCH_COLUMN));
-    $resultado = ['aguardam_aprovacao' => 0, 'ignoradas' => 0];
+    $resultado = [
+        'renovadas_automaticamente' => 0,
+        'aguardam_aprovacao' => 0,
+        'ignoradas' => 0,
+    ];
 
     foreach ($ids as $idAgendamento) {
         $pdo->beginTransaction();
@@ -277,9 +316,15 @@ function agendamentos_processar(PDO $pdo, string $hoje): array {
                 continue;
             }
 
-            $stmt = $pdo->prepare('SELECT Ativo FROM Utilizador WHERE IDUtilizador = ? FOR UPDATE');
+            $stmt = $pdo->prepare(
+                'SELECT Ativo, LimiteCompra
+                 FROM Utilizador
+                 WHERE IDUtilizador = ?
+                 FOR UPDATE'
+            );
             $stmt->execute([(int) $agendamento['IDUtilizador']]);
-            if (!(int) $stmt->fetchColumn()) {
+            $utilizador = $stmt->fetch();
+            if (!$utilizador || !(int) $utilizador['Ativo']) {
                 $pdo->prepare(
                     'UPDATE AgendamentoCompra
                      SET Estado = \'cancelado\', UltimoResultado = \'Agendamento cancelado: conta de cliente inativa.\',
@@ -291,14 +336,93 @@ function agendamentos_processar(PDO $pdo, string $hoje): array {
                 continue;
             }
 
+            $previsao = agendamento_previsualizar(
+                $pdo,
+                (int) $agendamento['IDListaCompra'],
+                true
+            );
+            $hashAnteriorValido = is_string($agendamento['HashUltimaAprovacao'])
+                && preg_match('/^[a-f0-9]{64}$/', $agendamento['HashUltimaAprovacao']);
+            $conteudoIgual = $hashAnteriorValido
+                && hash_equals($agendamento['HashUltimaAprovacao'], $previsao['hash']);
+            $limiteCompra = $utilizador['LimiteCompra'] === null
+                ? null
+                : (float) $utilizador['LimiteCompra'];
+            $limiteExcedido = gastos_limite_excedido((float) $previsao['total'], $limiteCompra);
+
+            $motivosAprovacao = [];
+            if (!$previsao['itens']) {
+                $motivosAprovacao[] = 'A lista não tem artigos.';
+            } elseif (!$previsao['disponivel']) {
+                $motivosAprovacao[] = 'Um ou mais artigos não têm stock suficiente.';
+            }
+            if (!$hashAnteriorValido) {
+                $motivosAprovacao[] = 'Confirme os artigos e preços desta ocorrência.';
+            } elseif (!$conteudoIgual) {
+                $motivosAprovacao[] = 'Os artigos, quantidades ou preços mudaram desde a última confirmação.';
+            }
+            if ($limiteExcedido) {
+                $motivosAprovacao[] = 'O total ultrapassa o seu limite de '
+                    . number_format((float) $limiteCompra, 2, ',', '.') . ' €.';
+            }
+
+            if ($motivosAprovacao) {
+                $pdo->prepare(
+                    'UPDATE AgendamentoCompra
+                     SET Estado = \'aguardar_aprovacao\', UltimoResultado = ?,
+                         DataUltimaExecucao = NOW()
+                     WHERE IDAgendamento = ?'
+                )->execute([
+                    'A renovação aguarda a sua confirmação. ' . implode(' ', $motivosAprovacao),
+                    $idAgendamento,
+                ]);
+                $resultado['aguardam_aprovacao']++;
+                $pdo->commit();
+                continue;
+            }
+
+            $dataAgendada = (string) $agendamento['DataProxima'];
+            $dataEntrega = $dataAgendada < $hoje ? $hoje : $dataAgendada;
+            $numeroEncomenda = agendamento_criar_encomenda(
+                $pdo,
+                $agendamento,
+                $previsao,
+                $dataEntrega
+            );
+            $compras = (int) $agendamento['ComprasDesdeConfirmacao'] + 1;
+            $estado = $compras >= 5 ? 'aguardar_confirmacao' : 'ativo';
+            $proximaData = agendamento_data_futura(
+                agendamento_proxima_data(
+                    $dataAgendada,
+                    $agendamento['Frequencia'],
+                    (int) $agendamento['DiaDoMes']
+                ),
+                $agendamento['Frequencia'],
+                (int) $agendamento['DiaDoMes'],
+                $hoje
+            );
+            $mensagem = 'Encomenda ' . $numeroEncomenda
+                . ' criada automaticamente: artigos e preços iguais aos previamente confirmados. '
+                . 'Pagamento pendente; não foi efetuada nenhuma cobrança.';
+            if ($estado === 'aguardar_confirmacao') {
+                $mensagem .= ' Confirme se pretende continuar, alterar ou cancelar o agendamento.';
+            }
             $pdo->prepare(
                 'UPDATE AgendamentoCompra
-                 SET Estado = \'aguardar_aprovacao\',
-                     UltimoResultado = \'A ocorrência chegou à data prevista e aguarda a sua confirmação dos artigos, quantidades e preços.\',
-                     DataUltimaExecucao = NOW()
+                 SET Estado = ?, ComprasDesdeConfirmacao = ?, DataProxima = ?,
+                     HashUltimaAprovacao = ?, NumeroUltimaEncomenda = ?,
+                     UltimoResultado = ?, DataUltimaExecucao = NOW()
                  WHERE IDAgendamento = ?'
-            )->execute([$idAgendamento]);
-            $resultado['aguardam_aprovacao']++;
+            )->execute([
+                $estado,
+                min(5, $compras),
+                $proximaData,
+                $previsao['hash'],
+                $numeroEncomenda,
+                $mensagem,
+                $idAgendamento,
+            ]);
+            $resultado['renovadas_automaticamente']++;
             $pdo->commit();
         } catch (Throwable $erro) {
             if ($pdo->inTransaction()) {

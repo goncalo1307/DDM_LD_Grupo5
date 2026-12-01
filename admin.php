@@ -1,5 +1,7 @@
 <?php
 require __DIR__ . '/conta/ligacao.php';
+require __DIR__ . '/conta/listas_compras.php';
+require __DIR__ . '/conta/agendamento_compras.php';
 require __DIR__ . '/produto_imagens.php';
 
 if (empty($_SESSION['utilizador_id'])) {
@@ -35,6 +37,8 @@ if (!$utilizador || !(int) $utilizador['Ativo'] || (!$isAdmin && !$isFuncionario
     <?php
     exit;
 }
+
+agendamentos_compras_preparar($pdo);
 
 $erro = '';
 $mensagem = '';
@@ -476,6 +480,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     throw new InvalidArgumentException('Encomenda inválida.');
                 }
                 $idEncomenda = (int) $idEncomendaRaw;
+                $secaoRetorno = ($_POST['secaoRetorno'] ?? '') === 'encomendas-agendadas'
+                    ? '#encomendas-agendadas'
+                    : '#encomendas';
 
                 $pdo->beginTransaction();
                 $stmt = $pdo->prepare(
@@ -537,7 +544,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 }
 
                 $pdo->commit();
-                header('Location: admin.php?ok=' . $resultadoEncomenda . '#encomendas');
+                header('Location: admin.php?ok=' . $resultadoEncomenda . $secaoRetorno);
                 exit;
             }
 
@@ -606,6 +613,7 @@ $mensagens = [
 $mensagem = $mensagens[$_GET['ok'] ?? ''] ?? '';
 
 $totalEncomendas = (int) $pdo->query('SELECT COUNT(*) FROM Encomenda')->fetchColumn();
+$totalAgendamentosCompras = (int) $pdo->query('SELECT COUNT(*) FROM AgendamentoCompra')->fetchColumn();
 $encomendasPorPagina = 10;
 $totalPaginasEncomendas = max(1, (int) ceil($totalEncomendas / $encomendasPorPagina));
 $paginaEncomendas = isset($_GET['pagina_encomendas']) && is_string($_GET['pagina_encomendas'])
@@ -644,7 +652,8 @@ $funcionarios = $isAdmin
     : [];
 $offsetEncomendas = ($paginaEncomendas - 1) * $encomendasPorPagina;
 $encomendas = $pdo->query(
-    'SELECT e.IDEncomenda, e.NumeroEncomenda, e.Estado, e.EstadoPagamento, e.MetodoPagamento,
+    'SELECT e.IDEncomenda, e.NumeroEncomenda, e.IDAgendamento, e.NotasCliente,
+            e.Estado, e.EstadoPagamento, e.MetodoPagamento,
             e.Total, e.DataCriacao, e.DataEntrega, e.EntregaNome, e.EntregaTelemovel,
             e.EntregaMorada, e.EntregaCodigoPostal, e.EntregaLocalidade,
             u.Nome AS NomeUtilizador, u.Email AS EmailUtilizador,
@@ -657,6 +666,59 @@ $encomendas = $pdo->query(
      INNER JOIN Utilizador u ON u.IDUtilizador = e.IDUtilizador
      ORDER BY e.DataCriacao DESC, e.IDEncomenda DESC
      LIMIT ' . $encomendasPorPagina . ' OFFSET ' . $offsetEncomendas
+)->fetchAll();
+$encomendasAgendadas = $pdo->query(
+    'SELECT e.IDEncomenda, e.NumeroEncomenda, e.IDAgendamento, e.NumeroCompraAgendada,
+            e.NotasCliente, e.Estado, e.EstadoPagamento, e.MetodoPagamento,
+            e.Total, e.DataCriacao, e.DataEntregaPrevista, e.DataEntrega,
+            e.EntregaNome, e.EntregaTelemovel, e.EntregaMorada,
+            e.EntregaCodigoPostal, e.EntregaLocalidade,
+            u.Nome AS NomeUtilizador, u.Email AS EmailUtilizador,
+            a.Estado AS EstadoAgendamento, a.ComprasDesdeConfirmacao,
+            a.NumeroUltimaEncomenda, l.Nome AS NomeLista,
+            COALESCE(
+                e.NumeroCompraAgendada,
+                CASE WHEN BINARY a.NumeroUltimaEncomenda = BINARY e.NumeroEncomenda
+                     THEN a.ComprasDesdeConfirmacao
+                     ELSE NULL END
+            ) AS CompraNoCiclo,
+            (
+                SELECT GROUP_CONCAT(CONCAT(ie.NomeProduto, \' x\', ie.Quantidade) SEPARATOR \', \')
+                FROM ItemEncomenda ie
+                WHERE ie.IDEncomenda = e.IDEncomenda
+            ) AS Artigos
+     FROM Encomenda e
+     INNER JOIN Utilizador u ON u.IDUtilizador = e.IDUtilizador
+     LEFT JOIN AgendamentoCompra a ON a.IDAgendamento = e.IDAgendamento
+     LEFT JOIN ListaCompra l ON l.IDListaCompra = a.IDListaCompra
+     WHERE e.IDAgendamento IS NOT NULL
+        OR e.NotasCliente = \'Encomenda recorrente confirmada pelo cliente; pagamento por confirmar.\'
+     ORDER BY
+        CASE
+            WHEN a.Estado = \'aguardar_confirmacao\'
+                 AND BINARY a.NumeroUltimaEncomenda = BINARY e.NumeroEncomenda THEN 0
+            WHEN a.Estado IN (\'ativo\', \'aguardar_aprovacao\')
+                 AND COALESCE(e.NumeroCompraAgendada, a.ComprasDesdeConfirmacao) >= 4 THEN 1
+            ELSE 2
+        END,
+        CompraNoCiclo DESC, e.DataCriacao DESC'
+)->fetchAll();
+$agendamentosAdmin = $pdo->query(
+    'SELECT a.IDAgendamento, a.Frequencia, a.DataProxima, a.Estado,
+            a.ComprasDesdeConfirmacao, a.NumeroUltimaEncomenda, a.UltimoResultado,
+            l.Nome AS NomeLista, u.Nome AS NomeUtilizador, u.Email AS EmailUtilizador
+     FROM AgendamentoCompra a
+     INNER JOIN Utilizador u ON u.IDUtilizador = a.IDUtilizador
+     INNER JOIN ListaCompra l ON l.IDListaCompra = a.IDListaCompra
+     ORDER BY
+        CASE
+            WHEN a.Estado = \'aguardar_confirmacao\' THEN 0
+            WHEN a.Estado IN (\'ativo\', \'aguardar_aprovacao\')
+                 AND a.ComprasDesdeConfirmacao >= 4 THEN 1
+            WHEN a.Estado = \'cancelado\' THEN 3
+            ELSE 2
+        END,
+        a.ComprasDesdeConfirmacao DESC, a.DataProxima ASC, a.IDAgendamento DESC'
 )->fetchAll();
 
 $pesquisaProdutos = isset($_GET['pesquisa_produtos']) && is_string($_GET['pesquisa_produtos'])
@@ -1009,6 +1071,7 @@ function admin_csrf(): string {
 
     <nav class="admin-nav" aria-label="Secções de administração">
       <a href="#encomendas">Encomendas <span><?= $totalEncomendas ?></span></a>
+      <a href="#encomendas-agendadas">Agendamentos <span><?= $totalAgendamentosCompras ?></span></a>
       <?php if ($isAdmin): ?>
         <a href="#historico">Histórico <span><?= $totalHistorico ?></span></a>
         <a href="#produtos">Produtos <span><?= $totalProdutos ?></span></a>
@@ -1066,6 +1129,9 @@ function admin_csrf(): string {
                 <td>
                   <strong><?= e($encomenda['NumeroEncomenda']) ?></strong>
                   <small><?= e(date('d/m/Y H:i', strtotime($encomenda['DataCriacao']))) ?></small>
+                  <?php if ($encomenda['IDAgendamento'] || $encomenda['NotasCliente'] === 'Encomenda recorrente confirmada pelo cliente; pagamento por confirmar.'): ?>
+                    <small><span class="admin-scheduled-badge">Agendada</span></small>
+                  <?php endif; ?>
                 </td>
                 <td>
                   <strong><?= e($encomenda['EntregaNome']) ?></strong>
@@ -1126,6 +1192,112 @@ function admin_csrf(): string {
           <span>Página <?= $paginaEncomendas ?> de <?= $totalPaginasEncomendas ?></span>
         </nav>
       <?php endif; ?>
+    </section>
+
+    <section class="admin-section" id="encomendas-agendadas">
+      <div class="admin-section-heading">
+        <div>
+          <h2>Agendamentos de compras</h2>
+          <p>Os ciclos mais próximos da renovação aparecem primeiro. O cliente é convidado a renovar após cinco compras aprovadas.</p>
+        </div>
+      </div>
+
+      <h3 id="encomendas-agendadas-lista">Encomendas recorrentes geradas</h3>
+      <p>Atualize a entrega e o pagamento das encomendas criadas após aprovação do cliente.</p>
+      <div class="admin-table-wrap">
+        <table class="admin-table admin-orders-table">
+          <thead>
+            <tr>
+              <th>Encomenda</th>
+              <th>Cliente e agendamento</th>
+              <th>Artigos</th>
+              <th>Total</th>
+              <th>Ciclo</th>
+              <th>Estado</th>
+              <th>Pagamento</th>
+              <th>Ações</th>
+            </tr>
+          </thead>
+          <tbody>
+            <?php foreach ($encomendasAgendadas as $encomendaAgendada): ?>
+              <?php
+                $estadosEncomenda = [
+                    'pedido' => 'Encomendado',
+                    'em_preparacao' => 'Em preparação',
+                    'a_entregar' => 'A entregar',
+                    'entregue' => 'Entregue',
+                    'cancelada' => 'Cancelada',
+                ];
+                $estadoPagamento = [
+                    'pendente' => 'Pendente',
+                    'pago' => 'Pago',
+                    'falhado' => 'Falhado',
+                    'reembolsado' => 'Reembolsado',
+                ];
+                $renovacaoPendente = $encomendaAgendada['EstadoAgendamento'] === 'aguardar_confirmacao'
+                    && $encomendaAgendada['NumeroUltimaEncomenda'] === $encomendaAgendada['NumeroEncomenda'];
+              ?>
+              <tr>
+                <td>
+                  <strong><?= e($encomendaAgendada['NumeroEncomenda']) ?></strong>
+                  <small><?= e(date('d/m/Y H:i', strtotime($encomendaAgendada['DataCriacao']))) ?></small>
+                  <?php if ($encomendaAgendada['DataEntregaPrevista']): ?>
+                    <small>Entrega prevista: <?= e(date('d/m/Y', strtotime($encomendaAgendada['DataEntregaPrevista']))) ?></small>
+                  <?php endif; ?>
+                </td>
+                <td>
+                  <strong><?= e($encomendaAgendada['EntregaNome']) ?></strong>
+                  <small><?= e($encomendaAgendada['EmailUtilizador']) ?></small>
+                  <small><?= e($encomendaAgendada['NomeLista'] ?? 'Lista agendada') ?></small>
+                </td>
+                <td><?= e($encomendaAgendada['Artigos'] ?? 'Sem artigos registados') ?></td>
+                <td><?= number_format((float) $encomendaAgendada['Total'], 2, ',', '.') ?> €</td>
+                <td>
+                  <?php if ($encomendaAgendada['CompraNoCiclo']): ?>
+                    <strong><?= (int) $encomendaAgendada['CompraNoCiclo'] ?>/5</strong>
+                    <small><?= $renovacaoPendente ? 'Renovação pendente' : 'compras no ciclo' ?></small>
+                  <?php else: ?>
+                    <small>Histórico anterior à ligação do agendamento</small>
+                  <?php endif; ?>
+                </td>
+                <td><span class="admin-status admin-order-status is-<?= e($encomendaAgendada['Estado']) ?>"><?= e($estadosEncomenda[$encomendaAgendada['Estado']] ?? $encomendaAgendada['Estado']) ?></span></td>
+                <td>
+                  <span class="admin-status admin-payment-status is-<?= e($encomendaAgendada['EstadoPagamento']) ?>"><?= e($estadoPagamento[$encomendaAgendada['EstadoPagamento']] ?? $encomendaAgendada['EstadoPagamento']) ?></span>
+                  <small><?= e($encomendaAgendada['MetodoPagamento']) ?></small>
+                </td>
+                <td>
+                  <div class="admin-order-actions">
+                    <?php if ($encomendaAgendada['Estado'] !== 'entregue' && $encomendaAgendada['Estado'] !== 'cancelada'): ?>
+                      <form method="post" action="admin.php#encomendas-agendadas">
+                        <input type="hidden" name="csrf" value="<?= e(csrf_token()) ?>">
+                        <input type="hidden" name="acao" value="marcar_encomenda_entregue">
+                        <input type="hidden" name="idEncomenda" value="<?= (int) $encomendaAgendada['IDEncomenda'] ?>">
+                        <input type="hidden" name="secaoRetorno" value="encomendas-agendadas">
+                        <button class="admin-primary-button" type="submit">Marcar entregue</button>
+                      </form>
+                    <?php endif; ?>
+                    <?php if ($encomendaAgendada['EstadoPagamento'] === 'pendente'): ?>
+                      <form method="post" action="admin.php#encomendas-agendadas" onsubmit="return confirm('Confirmar que o pagamento desta encomenda foi recebido?');">
+                        <input type="hidden" name="csrf" value="<?= e(csrf_token()) ?>">
+                        <input type="hidden" name="acao" value="marcar_encomenda_paga">
+                        <input type="hidden" name="idEncomenda" value="<?= (int) $encomendaAgendada['IDEncomenda'] ?>">
+                        <input type="hidden" name="secaoRetorno" value="encomendas-agendadas">
+                        <button class="admin-secondary-button" type="submit">Marcar pago</button>
+                      </form>
+                    <?php endif; ?>
+                    <?php if ($encomendaAgendada['Estado'] === 'entregue' && $encomendaAgendada['EstadoPagamento'] !== 'pendente'): ?>
+                      <small><?= $encomendaAgendada['DataEntrega'] ? 'Entregue em ' . e(date('d/m/Y H:i', strtotime($encomendaAgendada['DataEntrega']))) : 'Estado atualizado' ?></small>
+                    <?php endif; ?>
+                  </div>
+                </td>
+              </tr>
+            <?php endforeach; ?>
+            <?php if (!$encomendasAgendadas): ?>
+              <tr><td colspan="8">Ainda não existem encomendas agendadas.</td></tr>
+            <?php endif; ?>
+          </tbody>
+        </table>
+      </div>
     </section>
 
     <?php if ($isAdmin): ?>

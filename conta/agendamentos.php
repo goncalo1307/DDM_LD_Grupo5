@@ -8,8 +8,9 @@ if (empty($_SESSION['utilizador_id'])) {
     exit;
 }
 
+gastos_limite_preparar($pdo);
 $idUtilizador = (int) $_SESSION['utilizador_id'];
-$stmt = $pdo->prepare('SELECT Tipo, Ativo FROM Utilizador WHERE IDUtilizador = ? LIMIT 1');
+$stmt = $pdo->prepare('SELECT Tipo, Ativo, LimiteCompra FROM Utilizador WHERE IDUtilizador = ? LIMIT 1');
 $stmt->execute([$idUtilizador]);
 $utilizador = $stmt->fetch();
 if (!$utilizador || !(int) $utilizador['Ativo']) {
@@ -22,6 +23,7 @@ if ($utilizador['Tipo'] === 'funcionario') {
 }
 
 agendamentos_compras_preparar($pdo);
+$limiteCompra = $utilizador['LimiteCompra'] === null ? null : (float) $utilizador['LimiteCompra'];
 $erro = '';
 $frequencias = ['semanal', 'mensal'];
 $metodosPagamento = ['mbway', 'multibanco', 'cartao', 'paypal', 'pagamento_entrega'];
@@ -43,6 +45,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $metodoPagamento = isset($_POST['metodo_pagamento']) && is_string($_POST['metodo_pagamento'])
                 ? $_POST['metodo_pagamento']
                 : '';
+            $hashConteudo = isset($_POST['hash_conteudo']) && is_string($_POST['hash_conteudo'])
+                ? $_POST['hash_conteudo']
+                : '';
 
             $dataValida = DateTimeImmutable::createFromFormat('!Y-m-d', $dataProxima);
             if (!$idLista || !$idMorada) {
@@ -53,6 +58,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $erro = 'Indique uma data igual ou posterior a hoje.';
             } elseif (!in_array($metodoPagamento, $metodosPagamento, true)) {
                 $erro = 'Selecione um método de pagamento válido.';
+            } elseif ($acao === 'criar' && ($_POST['confirmar_conteudo'] ?? '') !== '1') {
+                $erro = 'Confirme o conteúdo da lista e o método de pagamento antes de criar a encomenda.';
             } else {
                 $stmt = $pdo->prepare(
                     'SELECT l.IDListaCompra, COUNT(il.IDItemListaCompra) AS TotalItens
@@ -77,35 +84,99 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 } elseif (!$morada) {
                     $erro = 'Selecione uma morada guardada válida.';
                 } elseif ($acao === 'criar') {
-                    $pdo->prepare(
-                        'INSERT INTO AgendamentoCompra
-                            (IDUtilizador, IDListaCompra, IDMorada, Frequencia, DataProxima, DiaDoMes,
-                             NomeDestinatario, Telemovel, Morada, CodigoPostal, Localidade,
-                             ConcelhoRegiao, Distrito, Pais, NifFatura, MetodoPagamento)
-                         SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NIF, ?
-                         FROM Utilizador
-                         WHERE IDUtilizador = ?'
-                    )->execute([
-                        $idUtilizador,
-                        $idLista,
-                        $idMorada,
-                        $frequencia,
-                        $dataProxima,
-                        (int) $dataValida->format('j'),
-                        $morada['NomeDestinatario'],
-                        $morada['Telemovel'],
-                        trim($morada['Rua'] . ', ' . $morada['NumeroPorta']
-                            . (!empty($morada['NumeroLote']) ? ', ' . $morada['NumeroLote'] : '')),
-                        $morada['CodigoPostal'],
-                        $morada['Localidade'],
-                        $morada['ConcelhoRegiao'],
-                        $morada['Distrito'],
-                        $morada['Pais'],
-                        $metodoPagamento,
-                        $idUtilizador,
-                    ]);
-                    header('Location: agendamentos.php?ok=criado');
-                    exit;
+                    $pdo->beginTransaction();
+                    try {
+                        $pdo->prepare(
+                            'INSERT INTO AgendamentoCompra
+                                (IDUtilizador, IDListaCompra, IDMorada, Frequencia, DataProxima, DiaDoMes,
+                                 NomeDestinatario, Telemovel, Morada, CodigoPostal, Localidade,
+                                 ConcelhoRegiao, Distrito, Pais, NifFatura, MetodoPagamento)
+                             SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NIF, ?
+                             FROM Utilizador
+                             WHERE IDUtilizador = ?'
+                        )->execute([
+                            $idUtilizador,
+                            $idLista,
+                            $idMorada,
+                            $frequencia,
+                            $dataProxima,
+                            (int) $dataValida->format('j'),
+                            $morada['NomeDestinatario'],
+                            $morada['Telemovel'],
+                            trim($morada['Rua'] . ', ' . $morada['NumeroPorta']
+                                . (!empty($morada['NumeroLote']) ? ', ' . $morada['NumeroLote'] : '')),
+                            $morada['CodigoPostal'],
+                            $morada['Localidade'],
+                            $morada['ConcelhoRegiao'],
+                            $morada['Distrito'],
+                            $morada['Pais'],
+                            $metodoPagamento,
+                            $idUtilizador,
+                        ]);
+                        $novoIdAgendamento = (int) $pdo->lastInsertId();
+                        $stmt = $pdo->prepare(
+                            'SELECT *
+                             FROM AgendamentoCompra
+                             WHERE IDAgendamento = ? AND IDUtilizador = ?
+                             FOR UPDATE'
+                        );
+                        $stmt->execute([$novoIdAgendamento, $idUtilizador]);
+                        $novoAgendamento = $stmt->fetch();
+                        if (!$novoAgendamento) {
+                            throw new RuntimeException('Não foi possível carregar o agendamento recém-criado.');
+                        }
+
+                        $previsaoInicial = agendamento_previsualizar($pdo, $idLista, true);
+                        if (!$previsaoInicial['itens'] || !$previsaoInicial['disponivel']) {
+                            $pdo->rollBack();
+                            $erro = 'A primeira encomenda não pode ser criada: a lista está vazia ou não tem stock suficiente.';
+                        } elseif ($hashConteudo !== ''
+                            && (!preg_match('/^[a-f0-9]{64}$/', $hashConteudo)
+                                || !hash_equals($previsaoInicial['hash'], $hashConteudo))) {
+                            $pdo->rollBack();
+                            $erro = 'O conteúdo, preço ou disponibilidade mudou. Reveja a lista e tente criar o agendamento novamente.';
+                        } else {
+                            $numeroEncomenda = agendamento_criar_encomenda(
+                                $pdo,
+                                $novoAgendamento,
+                                $previsaoInicial,
+                                $dataProxima
+                            );
+                            $proximaData = agendamento_data_futura(
+                                agendamento_proxima_data(
+                                    $dataProxima,
+                                    $frequencia,
+                                    (int) $dataValida->format('j')
+                                ),
+                                $frequencia,
+                                (int) $dataValida->format('j'),
+                                $dataHoje
+                            );
+                            $mensagemEncomenda = 'Primeira encomenda ' . $numeroEncomenda
+                                . ' criada com entrega prevista para ' . date('d/m/Y', strtotime($dataProxima))
+                                . '. Pagamento pendente; não foi efetuada nenhuma cobrança.';
+                            $pdo->prepare(
+                                'UPDATE AgendamentoCompra
+                                 SET ComprasDesdeConfirmacao = 1, HashUltimaAprovacao = ?, DataProxima = ?,
+                                     NumeroUltimaEncomenda = ?, UltimoResultado = ?, DataUltimaExecucao = NOW()
+                                 WHERE IDAgendamento = ?'
+                            )->execute([
+                                $previsaoInicial['hash'],
+                                $proximaData,
+                                $numeroEncomenda,
+                                $mensagemEncomenda,
+                                $novoIdAgendamento,
+                            ]);
+                            $pdo->commit();
+                            header('Location: agendamentos.php?ok=criado');
+                            exit;
+                        }
+                    } catch (Throwable $erroTransacao) {
+                        if ($pdo->inTransaction()) {
+                            $pdo->rollBack();
+                        }
+                        throw $erroTransacao;
+                    }
                 } elseif ($idAgendamento) {
                     $pdo->beginTransaction();
                     try {
@@ -174,6 +245,94 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $erro = 'Agendamento inválido.';
                 }
             }
+        } elseif ($acao === 'criar_primeira_encomenda' && $idAgendamento) {
+            $metodoPagamento = isset($_POST['metodo_pagamento']) && is_string($_POST['metodo_pagamento'])
+                ? $_POST['metodo_pagamento']
+                : '';
+            $hashSubmetido = isset($_POST['hash_conteudo']) && is_string($_POST['hash_conteudo'])
+                ? $_POST['hash_conteudo']
+                : '';
+            if (!in_array($metodoPagamento, $metodosPagamento, true)
+                || ($_POST['confirmar_conteudo'] ?? '') !== '1'
+                || !preg_match('/^[a-f0-9]{64}$/', $hashSubmetido)) {
+                $erro = 'Confirme o conteúdo da lista e escolha um método de pagamento válido.';
+            } else {
+                $pdo->beginTransaction();
+                try {
+                    $stmt = $pdo->prepare(
+                        'SELECT *
+                         FROM AgendamentoCompra
+                         WHERE IDAgendamento = ? AND IDUtilizador = ?
+                           AND Estado = \'ativo\' AND NumeroUltimaEncomenda IS NULL
+                           AND ComprasDesdeConfirmacao = 0
+                         FOR UPDATE'
+                    );
+                    $stmt->execute([$idAgendamento, $idUtilizador]);
+                    $agendamento = $stmt->fetch();
+                    if (!$agendamento) {
+                        $pdo->rollBack();
+                        $erro = 'Este agendamento já tem uma encomenda ou não está ativo.';
+                    } else {
+                        $previsao = agendamento_previsualizar(
+                            $pdo,
+                            (int) $agendamento['IDListaCompra'],
+                            true
+                        );
+                        if (!$previsao['itens'] || !$previsao['disponivel']) {
+                            $pdo->rollBack();
+                            $erro = 'A primeira encomenda não pode ser criada: a lista está vazia ou não tem stock suficiente.';
+                        } elseif (!hash_equals($previsao['hash'], $hashSubmetido)) {
+                            $pdo->rollBack();
+                            $erro = 'O conteúdo, preço ou disponibilidade mudou. Reveja a lista e tente novamente.';
+                        } else {
+                            $dataAgendada = (string) $agendamento['DataProxima'];
+                            $dataEntrega = $dataAgendada < $dataHoje ? $dataHoje : $dataAgendada;
+                            $agendamento['MetodoPagamento'] = $metodoPagamento;
+                            $numeroEncomenda = agendamento_criar_encomenda(
+                                $pdo,
+                                $agendamento,
+                                $previsao,
+                                $dataEntrega
+                            );
+                            $compras = 1;
+                            $proximaData = agendamento_data_futura(
+                                agendamento_proxima_data(
+                                    $dataAgendada,
+                                    $agendamento['Frequencia'],
+                                    (int) $agendamento['DiaDoMes']
+                                ),
+                                $agendamento['Frequencia'],
+                                (int) $agendamento['DiaDoMes'],
+                                $dataHoje
+                            );
+                            $pdo->prepare(
+                                'UPDATE AgendamentoCompra
+                                 SET MetodoPagamento = ?, ComprasDesdeConfirmacao = ?,
+                                     HashUltimaAprovacao = ?, DataProxima = ?, NumeroUltimaEncomenda = ?,
+                                     UltimoResultado = ?, DataUltimaExecucao = NOW()
+                                 WHERE IDAgendamento = ?'
+                            )->execute([
+                                $metodoPagamento,
+                                $compras,
+                                $previsao['hash'],
+                                $proximaData,
+                                $numeroEncomenda,
+                                'Primeira encomenda ' . $numeroEncomenda
+                                    . ' criada após confirmação do conteúdo. Pagamento pendente.',
+                                $idAgendamento,
+                            ]);
+                            $pdo->commit();
+                            header('Location: agendamentos.php?ok=primeira_encomenda');
+                            exit;
+                        }
+                    }
+                } catch (Throwable $erroTransacao) {
+                    if ($pdo->inTransaction()) {
+                        $pdo->rollBack();
+                    }
+                    throw $erroTransacao;
+                }
+            }
         } elseif ($acao === 'aprovar' && $idAgendamento) {
             $hashSubmetido = isset($_POST['hash_conteudo']) && is_string($_POST['hash_conteudo'])
                 ? $_POST['hash_conteudo']
@@ -237,12 +396,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                             $pdo->prepare(
                                 'UPDATE AgendamentoCompra
                                  SET Estado = ?, ComprasDesdeConfirmacao = ?, DataProxima = ?,
+                                     HashUltimaAprovacao = ?,
                                      NumeroUltimaEncomenda = ?, UltimoResultado = ?, DataUltimaExecucao = NOW()
                                  WHERE IDAgendamento = ?'
                             )->execute([
                                 $estado,
                                 min(5, $compras),
                                 $proximaData,
+                                $previsao['hash'],
                                 $numeroEncomenda,
                                 $mensagemEncomenda,
                                 $idAgendamento,
@@ -391,7 +552,8 @@ foreach ($agendamentos as &$agendamento) {
 unset($agendamento);
 
 $mensagens = [
-    'criado' => 'Agendamento criado. A primeira encomenda será gerada na data indicada.',
+    'criado' => 'Agendamento criado e primeira encomenda registada para a data indicada. Os funcionários já a podem processar.',
+    'primeira_encomenda' => 'Primeira encomenda criada para o agendamento. Os funcionários já a podem processar.',
     'alterado' => 'Agendamento atualizado.',
     'continuar' => 'Agendamento confirmado para mais 5 compras.',
     'aprovado' => 'Encomenda criada. O pagamento continua pendente de confirmação.',
@@ -429,7 +591,7 @@ $nomesEstado = [
     <div class="intro">
       <p class="eyebrow">A sua conta Cantinho</p>
       <h1>Compras agendadas</h1>
-      <p>Escolha uma lista e programe encomendas semanais ou mensais.</p>
+      <p>A primeira encomenda fica disponível após criar o agendamento. As seguintes são renovadas automaticamente quando artigos e preços continuam iguais e há stock; se algo mudar ou ultrapassar o seu limite, pedimos a sua confirmação.</p>
     </div>
 
     <?php if ($ok): ?><div class="alert alert-ok" role="status"><?= e($ok) ?></div><?php endif; ?>
@@ -438,7 +600,9 @@ $nomesEstado = [
     <?php if ($listas && $moradas): ?>
       <section class="account-card schedule-create">
         <h2>Criar agendamento</h2>
-        <form method="post" action="agendamentos.php" class="schedule-form">
+        <form id="schedule-create-form" method="post" action="agendamentos.php"
+              class="schedule-form schedule-payment-confirmation-form" data-payment-method=""
+              data-purchase-limit="<?= $limiteCompra === null ? '' : number_format($limiteCompra, 2, '.', '') ?>">
           <input type="hidden" name="csrf" value="<?= e(csrf_token()) ?>">
           <input type="hidden" name="acao" value="criar">
           <label>
@@ -446,10 +610,16 @@ $nomesEstado = [
             <select name="id_lista" required>
               <option value="">Escolha uma lista</option>
               <?php foreach ($listas as $lista): ?>
-                <option value="<?= (int) $lista['IDListaCompra'] ?>"><?= e($lista['Nome']) ?></option>
+                <?php $previsaoLista = $previsoesListas[(int) $lista['IDListaCompra']]; ?>
+                <option value="<?= (int) $lista['IDListaCompra'] ?>"
+                        data-content-hash="<?= e($previsaoLista['hash']) ?>"
+                        data-total="<?= number_format((float) $previsaoLista['total'], 2, '.', '') ?>">
+                  <?= e($lista['Nome']) ?>
+                </option>
               <?php endforeach; ?>
             </select>
           </label>
+          <p class="alert alert-aviso" id="schedule-create-limit-warning" role="status" hidden></p>
           <a class="schedule-content-link" href="#conteudos-listas">Consultar o conteúdo e os preços das listas</a>
           <label>
             Frequência
@@ -474,9 +644,14 @@ $nomesEstado = [
               <?php endforeach; ?>
             </select>
           </label>
-          <label>
+          <input type="hidden" id="schedule-payment-method" data-payment-method value="">
+          <input type="hidden" id="schedule-content-confirmed" data-content-confirmed value="">
+          <input type="hidden" id="schedule-content-hash" name="hash_conteudo" value="">
+          <button type="submit" class="btn-small btn-primary">Continuar para confirmar</button>
+          <label class="schedule-payment-fallback">
             Método de pagamento
             <select name="metodo_pagamento" required>
+              <option value="">Escolha um método</option>
               <option value="pagamento_entrega">Pagamento na entrega</option>
               <option value="mbway">MB Way</option>
               <option value="multibanco">Multibanco</option>
@@ -484,7 +659,10 @@ $nomesEstado = [
               <option value="paypal">PayPal</option>
             </select>
           </label>
-          <button type="submit" class="btn-small btn-primary">Criar agendamento</button>
+          <label class="schedule-content-confirmation schedule-payment-fallback">
+            <input type="checkbox" name="confirmar_conteudo" value="1" required>
+            Confirmo que revi o conteúdo e os preços da lista.
+          </label>
         </form>
       </section>
     <?php elseif (!$moradas): ?>
@@ -574,6 +752,50 @@ $nomesEstado = [
                   <?= e($agendamento['UltimoResultado']) ?>
                 </p>
               <?php endif; ?>
+              <?php if ($agendamento['Estado'] === 'ativo'
+                  && empty($agendamento['NumeroUltimaEncomenda'])
+                  && (int) $agendamento['ComprasDesdeConfirmacao'] === 0
+                  && isset($previsoesListas[(int) $agendamento['IDListaCompra']])): ?>
+                <p>Ainda não existe uma primeira encomenda para este agendamento. Confirme a lista para a disponibilizar aos funcionários.</p>
+                <?php if (gastos_limite_excedido(
+                    (float) $previsoesListas[(int) $agendamento['IDListaCompra']]['total'],
+                    $limiteCompra
+                )): ?>
+                  <p class="alert alert-aviso" role="status">
+                    O total da primeira encomenda ultrapassa o seu limite de
+                    <?= number_format((float) $limiteCompra, 2, ',', '.') ?> €.
+                    Pode confirmar na mesma.
+                  </p>
+                <?php endif; ?>
+                <form method="post" action="agendamentos.php" class="schedule-form schedule-payment-confirmation-form"
+                      data-payment-method="<?= e($agendamento['MetodoPagamento']) ?>">
+                  <input type="hidden" name="csrf" value="<?= e(csrf_token()) ?>">
+                  <input type="hidden" name="acao" value="criar_primeira_encomenda">
+                  <input type="hidden" name="id_agendamento" value="<?= $idAtual ?>">
+                  <input type="hidden" data-payment-method value="">
+                  <input type="hidden" data-content-confirmed value="">
+                  <input type="hidden" name="hash_conteudo" value="<?= e($previsoesListas[(int) $agendamento['IDListaCompra']]['hash']) ?>">
+                  <button class="btn-small btn-primary" type="submit">Confirmar primeira encomenda</button>
+                  <label class="schedule-payment-fallback">
+                    Método de pagamento
+                    <select name="metodo_pagamento" required>
+                      <?php foreach ([
+                          'pagamento_entrega' => 'Pagamento na entrega',
+                          'mbway' => 'MB Way',
+                          'multibanco' => 'Multibanco',
+                          'cartao' => 'Cartão',
+                          'paypal' => 'PayPal',
+                      ] as $valorMetodo => $nomeMetodo): ?>
+                        <option value="<?= e($valorMetodo) ?>" <?= $agendamento['MetodoPagamento'] === $valorMetodo ? 'selected' : '' ?>><?= e($nomeMetodo) ?></option>
+                      <?php endforeach; ?>
+                    </select>
+                  </label>
+                  <label class="schedule-content-confirmation schedule-payment-fallback">
+                    <input type="checkbox" name="confirmar_conteudo" value="1" required>
+                    Confirmo que revi o conteúdo e os preços da lista.
+                  </label>
+                </form>
+              <?php endif; ?>
               <?php if ($agendamento['Estado'] === 'aguardar_aprovacao'): ?>
                 <?php $previsao = $agendamento['Previsao']; ?>
                 <section class="schedule-preview" aria-label="Conteúdo da encomenda a confirmar">
@@ -602,6 +824,13 @@ $nomesEstado = [
                       <span>Entrega</span><strong><?= $previsao['custo_envio'] > 0 ? number_format((float) $previsao['custo_envio'], 2, ',', '.') . ' €' : 'Grátis' ?></strong>
                       <span>Total</span><strong><?= number_format((float) $previsao['total'], 2, ',', '.') ?> €</strong>
                     </div>
+                    <?php if (gastos_limite_excedido((float) $previsao['total'], $limiteCompra)): ?>
+                      <p class="alert alert-aviso" role="status">
+                        Esta encomenda ultrapassa o seu limite de
+                        <?= number_format((float) $limiteCompra, 2, ',', '.') ?> €.
+                        Pode confirmar na mesma.
+                      </p>
+                    <?php endif; ?>
                   <?php else: ?>
                     <p class="schedule-unavailable">Esta lista não tem artigos. Atualize-a antes de confirmar.</p>
                   <?php endif; ?>
@@ -715,5 +944,141 @@ $nomesEstado = [
       <?php endif; ?>
     </section>
   </main>
+  <dialog class="schedule-payment-dialog" id="schedule-payment-dialog" aria-labelledby="schedule-payment-title">
+    <div class="schedule-payment-dialog-content">
+      <div class="schedule-payment-dialog-heading">
+        <span class="schedule-payment-dialog-mark" aria-hidden="true">€</span>
+        <div>
+          <p class="schedule-payment-dialog-kicker">Compra agendada</p>
+          <h2 id="schedule-payment-title">Confirmar primeira encomenda</h2>
+        </div>
+      </div>
+      <p class="schedule-payment-dialog-intro">A primeira encomenda será criada para a data de entrega escolhida. Os funcionários poderão tratar da entrega e do pagamento.</p>
+      <fieldset class="schedule-payment-options">
+        <legend>Método de pagamento</legend>
+        <?php foreach ([
+            'pagamento_entrega' => 'Pagamento na entrega',
+            'mbway' => 'MB Way',
+            'multibanco' => 'Multibanco',
+            'cartao' => 'Cartão',
+            'paypal' => 'PayPal',
+        ] as $valorMetodo => $nomeMetodo): ?>
+          <label>
+            <input type="radio" name="schedule-payment-choice" value="<?= e($valorMetodo) ?>">
+            <span><?= e($nomeMetodo) ?></span>
+          </label>
+        <?php endforeach; ?>
+      </fieldset>
+      <p class="schedule-payment-dialog-note">As próximas encomendas são renovadas automaticamente se os artigos, quantidades e preços se mantiverem e o total ficar dentro do seu limite. Caso contrário, pediremos a sua confirmação.</p>
+      <label class="schedule-content-confirmation">
+        <input type="checkbox" id="schedule-content-confirmation">
+        Confirmo que consultei o conteúdo e os preços atuais da lista selecionada.
+      </label>
+      <p class="schedule-payment-error" id="schedule-payment-error" role="alert" hidden></p>
+      <div class="schedule-payment-actions">
+        <button type="button" class="btn-small btn-secondary" id="schedule-payment-cancel">Voltar</button>
+        <button type="button" class="btn-small btn-primary" id="schedule-payment-confirm">Criar agendamento e encomenda</button>
+      </div>
+    </div>
+  </dialog>
+  <script>
+    (() => {
+      const dialog = document.getElementById('schedule-payment-dialog');
+      if (!dialog) {
+        return;
+      }
+
+      const confirmationCheckbox = document.getElementById('schedule-content-confirmation');
+      const error = document.getElementById('schedule-payment-error');
+      const confirmButton = document.getElementById('schedule-payment-confirm');
+      let activeForm = null;
+
+      document.querySelectorAll('.schedule-payment-confirmation-form').forEach(paymentForm => {
+        if (typeof dialog.showModal === 'function') {
+          paymentForm.querySelectorAll('.schedule-payment-fallback').forEach(fallback => {
+            fallback.hidden = true;
+            fallback.style.display = 'none';
+            fallback.querySelectorAll('input, select').forEach(input => {
+              input.removeAttribute('name');
+              input.required = false;
+            });
+          });
+        } else {
+          return;
+        }
+
+        const listSelect = paymentForm.querySelector('select[name="id_lista"]');
+        const limitWarning = document.getElementById('schedule-create-limit-warning');
+        const updateContentHash = () => {
+          if (!listSelect) {
+            return;
+          }
+          const option = listSelect.options[listSelect.selectedIndex];
+          const hashField = paymentForm.querySelector('[name="hash_conteudo"]');
+          hashField.value = option ? option.dataset.contentHash || '' : '';
+          if (limitWarning) {
+            const limitText = paymentForm.dataset.purchaseLimit;
+            const limit = limitText === '' ? null : Number(limitText);
+            const total = option && option.dataset.total ? Number(option.dataset.total) : null;
+            const excede = limit !== null && total !== null
+              && Number.isFinite(limit) && Number.isFinite(total)
+              && Math.round(total * 100) > Math.round(limit * 100);
+            limitWarning.hidden = !excede;
+            limitWarning.textContent = excede
+              ? `Aviso: o total da lista (${total.toFixed(2)} €) ultrapassa o seu limite (${limit.toFixed(2)} €). Pode continuar se assim o desejar.`
+              : '';
+          }
+        };
+        if (listSelect) {
+          listSelect.addEventListener('change', updateContentHash);
+          updateContentHash();
+        }
+
+        paymentForm.addEventListener('submit', event => {
+          if (paymentForm.dataset.confirmed === '1') {
+            return;
+          }
+          event.preventDefault();
+          if (!paymentForm.reportValidity()) {
+            return;
+          }
+          updateContentHash();
+          activeForm = paymentForm;
+          const currentMethod = paymentForm.dataset.paymentMethod;
+          dialog.querySelectorAll('input[name="schedule-payment-choice"]').forEach(radio => {
+            radio.checked = radio.value === currentMethod;
+          });
+          confirmationCheckbox.checked = false;
+          error.hidden = true;
+          dialog.showModal();
+        });
+      });
+
+      document.getElementById('schedule-payment-cancel').addEventListener('click', () => dialog.close());
+      confirmButton.addEventListener('click', () => {
+        const selectedMethod = dialog.querySelector('input[name="schedule-payment-choice"]:checked');
+        if (!selectedMethod) {
+          error.textContent = 'Escolha um método de pagamento.';
+          error.hidden = false;
+          return;
+        }
+        if (!confirmationCheckbox.checked) {
+          error.textContent = 'Confirme que reviu o conteúdo e os preços da lista.';
+          error.hidden = false;
+          return;
+        }
+
+        const methodField = activeForm.querySelector('[data-payment-method]');
+        const confirmationField = activeForm.querySelector('[data-content-confirmed]');
+        methodField.name = 'metodo_pagamento';
+        confirmationField.name = 'confirmar_conteudo';
+        methodField.value = selectedMethod.value;
+        confirmationField.value = '1';
+        activeForm.dataset.confirmed = '1';
+        dialog.close();
+        activeForm.requestSubmit();
+      });
+    })();
+  </script>
 </body>
 </html>

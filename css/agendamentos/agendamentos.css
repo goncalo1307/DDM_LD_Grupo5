@@ -64,6 +64,189 @@
   font-weight: 700;
 }
 
+.schedule-content-confirmation {
+  display: flex !important;
+  grid-template-columns: auto 1fr;
+  align-items: flex-start;
+  gap: 10px !important;
+  color: var(--green);
+  font-weight: 600 !important;
+}
+
+.schedule-content-confirmation input {
+  width: auto;
+  min-height: 0;
+  margin-top: 4px;
+}
+
+.schedule-payment-dialog {
+  width: min(580px, calc(100% - 32px));
+  max-height: calc(100% - 32px);
+  padding: 0;
+  overflow: auto;
+  border: 1px solid rgba(24, 53, 43, .12);
+  border-radius: 20px;
+  background: var(--cream);
+  color: var(--green);
+  box-shadow: 0 24px 70px rgba(12, 31, 22, .3);
+}
+
+.schedule-payment-dialog::backdrop {
+  background: rgba(15, 30, 23, .68);
+  backdrop-filter: blur(4px);
+}
+
+.schedule-payment-dialog-content {
+  display: grid;
+  gap: 20px;
+  padding: clamp(22px, 5vw, 34px);
+}
+
+.schedule-payment-dialog-heading {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+}
+
+.schedule-payment-dialog-mark {
+  display: grid;
+  width: 52px;
+  height: 52px;
+  flex: 0 0 52px;
+  place-items: center;
+  border-radius: 17px;
+  background: var(--yellow);
+  color: var(--green);
+  font-size: 25px;
+  font-weight: 850;
+}
+
+.schedule-payment-dialog-kicker {
+  margin: 0 0 4px !important;
+  color: var(--muted);
+  font-size: .72rem;
+  font-weight: 800;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+}
+
+.schedule-payment-dialog h2 {
+  margin: 0;
+  font-size: clamp(1.25rem, 3vw, 1.65rem);
+  letter-spacing: -.035em;
+  line-height: 1.2;
+}
+
+.schedule-payment-dialog-intro {
+  margin: 0;
+  padding: 14px 16px;
+  border: 1px solid rgba(24, 53, 43, .08);
+  border-radius: 12px;
+  background: var(--green-light);
+  color: var(--green);
+  line-height: 1.55;
+}
+
+.schedule-payment-dialog-note {
+  margin: -7px 0 0;
+  color: var(--muted);
+  font-size: .9rem;
+  line-height: 1.55;
+}
+
+.schedule-payment-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.schedule-payment-options legend {
+  margin-bottom: 11px;
+  color: var(--green);
+  font-size: .95rem;
+  font-weight: 800;
+}
+
+.schedule-payment-options label {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-height: 50px;
+  padding: 12px 14px;
+  border: 1px solid rgba(24, 53, 43, .14);
+  border-radius: 11px;
+  background: var(--surface);
+  cursor: pointer;
+  font-weight: 650;
+  transition: border-color .16s, background .16s, box-shadow .16s, transform .16s;
+}
+
+.schedule-payment-options label:hover {
+  transform: translateY(-1px);
+  border-color: rgba(24, 53, 43, .38);
+}
+
+.schedule-payment-options label:has(input:checked) {
+  border-color: var(--green);
+  background: var(--green-light);
+  box-shadow: inset 0 0 0 1px var(--green);
+}
+
+.schedule-payment-options label:focus-within {
+  outline: 3px solid rgba(24, 53, 43, .18);
+  outline-offset: 2px;
+}
+
+.schedule-payment-options input {
+  width: auto;
+  min-height: 0;
+  margin: 0;
+  accent-color: var(--green);
+}
+
+.schedule-payment-options label span {
+  line-height: 1.3;
+}
+
+.schedule-payment-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 11px;
+  padding-top: 3px;
+}
+
+.schedule-payment-actions button {
+  min-height: 44px;
+  padding: 10px 17px;
+  border-radius: 10px;
+  font-weight: 750;
+  transition: filter .16s, transform .16s;
+}
+
+.schedule-payment-actions button:hover {
+  filter: brightness(.96);
+  transform: translateY(-1px);
+}
+
+.schedule-payment-actions button:focus-visible {
+  outline: 3px solid rgba(24, 53, 43, .25);
+  outline-offset: 3px;
+}
+
+.schedule-payment-error {
+  margin: 0;
+  padding: 11px 13px;
+  border: 1px solid #f1c8c0;
+  border-radius: 10px;
+  background: #fff0ec;
+  color: #8a1f17 !important;
+  font-weight: 700;
+}
+
 .schedule-list-detail {
   padding: 16px;
   border: 1px solid var(--border);
@@ -314,6 +497,18 @@
 @media (max-width: 640px) {
   .schedule-main .account-card form.schedule-form {
     grid-template-columns: 1fr;
+  }
+
+  .schedule-payment-options {
+    grid-template-columns: 1fr;
+  }
+
+  .schedule-payment-actions {
+    flex-direction: column-reverse;
+  }
+
+  .schedule-payment-actions button {
+    width: 100%;
   }
 
   .schedule-heading {

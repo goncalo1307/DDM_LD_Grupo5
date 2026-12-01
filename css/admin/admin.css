@@ -601,6 +601,37 @@ body.admin-page {
   color: var(--admin-danger);
 }
 
+.admin-scheduled-badge {
+  display: inline-flex;
+  padding: 3px 7px;
+  border-radius: 999px;
+  background: #e9f4eb;
+  color: #28613e;
+  font-size: 10px;
+  font-weight: 800;
+}
+
+.schedule-status-ativo {
+  background: #e9f4ec;
+  color: #28613e;
+}
+
+.schedule-status-aguardar_aprovacao,
+.schedule-status-aguardar_confirmacao {
+  background: #fff5d8;
+  color: #80621a;
+}
+
+.schedule-status-cancelado {
+  background: var(--admin-danger-soft);
+  color: var(--admin-danger);
+}
+
+#encomendas-agendadas td:nth-child(5) {
+  color: var(--admin-ink);
+  font-weight: 750;
+}
+
 .admin-orders-table {
   min-width: 1040px;
 }
