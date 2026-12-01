@@ -23,6 +23,15 @@ A navegação e o rodapé das páginas da loja são reutilizados a partir de `co
 
 Os ficheiros CSS estão organizados na pasta `css/`, com uma pasta por área ou página, como `css/index/`, `css/produto/`, `css/perfil/` e `css/admin/`. As folhas de cada área importam os estilos comuns de `css/shared/`, evitando duplicar regras partilhadas.
 
+## Convenções de código
+
+- Respeite as definições de codificação e indentação em `.editorconfig`.
+- Organize os pedidos PHP por etapas: inicialização e autorização, processamento de formulários, carregamento de dados e apresentação.
+- Coloque regras de negócio e funções reutilizáveis em módulos próprios, evitando acrescentar mais lógica a páginas já extensas.
+- Use consultas preparadas para valores variáveis e `e()` para texto apresentado em HTML.
+- Use `csrf_input()` nos formulários e `csrf_valido()` para validar operações recebidas por POST.
+- Comente decisões e regras não óbvias; evite comentários que apenas repetem o código.
+
 ## Acompanhamento de gastos
 
 O perfil apresenta o total, as compras recentes e a média mensal ou semanal das encomendas do utilizador que estejam simultaneamente pagas e entregues. O cliente pode definir um limite por encomenda; o carrinho avisa quando o total o ultrapassa, sem impedir a confirmação. O CSV exporta apenas o último mês completo ou a última semana completa selecionada e inclui linhas de resumo e detalhe por artigo, com referência, datas, estados, método de pagamento, subtotal, portes, total, SKU, quantidade, preço unitário e IVA. Só são exportadas encomendas pagas e entregues.

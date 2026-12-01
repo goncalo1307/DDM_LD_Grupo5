@@ -40,3 +40,7 @@ function csrf_valido(): bool {
     return isset($_POST['csrf'], $_SESSION['csrf'])
         && hash_equals($_SESSION['csrf'], $_POST['csrf']);
 }
+
+function csrf_input(): string {
+    return '<input type="hidden" name="csrf" value="' . e(csrf_token()) . '">';
+}

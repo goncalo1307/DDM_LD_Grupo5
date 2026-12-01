@@ -166,10 +166,6 @@ if (isset($_GET['exportar_gastos']) && $_GET['exportar_gastos'] === '1') {
 }
 $resumoGastos = gastos_compras_resumo($pdo, $id, $periodoGastos);
 
-function campo_csrf(): string {
-    return '<input type="hidden" name="csrf" value="' . e(csrf_token()) . '">';
-}
-
 $erros = ['dados' => [], 'password' => [], 'morada' => []];
 
 // Valores dos formulários (por defeito, os da BD)
@@ -471,9 +467,12 @@ $stmt = $pdo->prepare(
      FROM Encomenda e
      WHERE e.IDUtilizador = ?
      ORDER BY e.DataCriacao DESC, e.IDEncomenda DESC
-     LIMIT ' . $encomendasPorPagina . ' OFFSET ' . $offsetEncomendas
+     LIMIT ? OFFSET ?'
 );
-$stmt->execute([$id]);
+$stmt->bindValue(1, $id, PDO::PARAM_INT);
+$stmt->bindValue(2, $encomendasPorPagina, PDO::PARAM_INT);
+$stmt->bindValue(3, $offsetEncomendas, PDO::PARAM_INT);
+$stmt->execute();
 $encomendasUtilizador = $stmt->fetchAll();
 
 $desde = $u['DataCriacao'] ? date('d/m/Y', strtotime($u['DataCriacao'])) : '';
@@ -673,7 +672,7 @@ $desde = $u['DataCriacao'] ? date('d/m/Y', strtotime($u['DataCriacao'])) : '';
       <p>Compare os gastos deste período com a média dos períodos anteriores, considerando compras pagas e entregues.</p>
 
       <form class="gastos-limite" method="post" action="perfil.php#gastos">
-        <?= campo_csrf() ?>
+        <?= csrf_input() ?>
         <input type="hidden" name="acao" value="limite_compra">
         <label for="limite-compra">Limite de despesa por encomenda (€)</label>
         <p>O carrinho avisa quando o total ultrapassa este valor; as renovações agendadas acima do limite ficam pendentes da sua confirmação. Deixe vazio para desativar o limite.</p>
@@ -756,7 +755,7 @@ $desde = $u['DataCriacao'] ? date('d/m/Y', strtotime($u['DataCriacao'])) : '';
       <?php endif; ?>
 
       <form method="post" action="perfil.php#dados" novalidate>
-        <?= campo_csrf() ?>
+        <?= csrf_input() ?>
         <input type="hidden" name="acao" value="dados">
 
         <label for="p-nome">Nome *</label>
@@ -793,7 +792,7 @@ $desde = $u['DataCriacao'] ? date('d/m/Y', strtotime($u['DataCriacao'])) : '';
       <?php endif; ?>
 
       <form method="post" action="perfil.php#password" novalidate>
-        <?= campo_csrf() ?>
+        <?= csrf_input() ?>
         <input type="hidden" name="acao" value="password">
 
         <label for="pw-atual">Password atual</label>
@@ -834,14 +833,14 @@ $desde = $u['DataCriacao'] ? date('d/m/Y', strtotime($u['DataCriacao'])) : '';
           <div class="morada-acoes">
             <?php if (!(int) $mo['Predefinida']): ?>
               <form method="post" action="perfil.php#moradas">
-                <?= campo_csrf() ?>
+                <?= csrf_input() ?>
                 <input type="hidden" name="acao" value="morada_default">
                 <input type="hidden" name="id_morada" value="<?= (int) $mo['IDMorada'] ?>">
                 <button type="submit" class="btn-small btn-secondary">Tornar predefinida</button>
               </form>
             <?php endif; ?>
             <form method="post" action="perfil.php#moradas" onsubmit="return confirm('Remover esta morada?');">
-              <?= campo_csrf() ?>
+              <?= csrf_input() ?>
               <input type="hidden" name="acao" value="morada_delete">
               <input type="hidden" name="id_morada" value="<?= (int) $mo['IDMorada'] ?>">
               <button type="submit" class="btn-small btn-danger">Remover</button>
@@ -860,7 +859,7 @@ $desde = $u['DataCriacao'] ? date('d/m/Y', strtotime($u['DataCriacao'])) : '';
         <?php endif; ?>
 
         <form method="post" action="perfil.php#moradas" novalidate>
-          <?= campo_csrf() ?>
+          <?= csrf_input() ?>
           <input type="hidden" name="acao" value="morada_add">
 
           <label for="m-des">Designação * <span>(ex.: Casa, Trabalho)</span></label>

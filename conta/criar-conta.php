@@ -158,7 +158,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
       <?php endif; ?>
 
       <form method="post" action="criar-conta.php" novalidate>
-        <input type="hidden" name="csrf" value="<?= e(csrf_token()) ?>">
+        <?= csrf_input() ?>
 
         <label for="register-name">Nome *</label>
         <input id="register-name" name="nome" type="text" autocomplete="name" maxlength="100"
