@@ -4,9 +4,9 @@
 session_start();
 
 $host = 'localhost';
-$bd   = 'o_cantinho';   // <-- muda para o nome da tua base de dados
-$user = 'root';         // XAMPP por defeito
-$pass = '';             // XAMPP por defeito
+$bd   = 'o_cantinho';
+$user = 'root';
+$pass = '';             
 
 try {
     $pdo = new PDO(
