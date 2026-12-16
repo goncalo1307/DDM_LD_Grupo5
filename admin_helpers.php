@@ -1,19 +1,23 @@
 <?php
 
+// Escapar um valor de formulário ao apresentá-lo no painel de administração.
 function admin_campo(array $dados, string $campo): string {
     return e((string) ($dados[$campo] ?? ''));
 }
 
+// Manter os filtros ativos quando se muda de página numa lista do painel.
 function admin_url_paginacao(array $parametros, string $parametroPagina, int $pagina): string {
     $parametros[$parametroPagina] = $pagina;
     return 'admin.php?' . http_build_query($parametros);
 }
 
+// Ler um campo POST apenas quando o valor recebido é simples e previsível.
 function admin_post_campo(string $campo): string {
     $valor = $_POST[$campo] ?? '';
     return is_scalar($valor) ? (string) $valor : '';
 }
 
+// Confirmar que uma imagem local está dentro da pasta de produtos e tem formato aceite.
 function admin_imagem_local_valida(string $imagem): bool {
     $caminhoRelativo = rawurldecode($imagem);
     if (!preg_match('~^imagens[\\\\/]produtos[\\\\/]~i', $caminhoRelativo)) {
@@ -30,6 +34,7 @@ function admin_imagem_local_valida(string $imagem): bool {
         && is_file($caminhoImagem);
 }
 
+// Identificar imagens que pertencem ao cartão do produto, não à galeria de destaque.
 function admin_imagem_e_catalogo(
     string $caminho,
     string $imagemAtual,
@@ -40,6 +45,7 @@ function admin_imagem_e_catalogo(
         || strpos(basename(rawurldecode($caminho)), 'cartao-') === 0;
 }
 
+// Validar e normalizar os identificadores das imagens selecionadas no formulário.
 function admin_ids_post(string $campo): array {
     $ids = $_POST[$campo] ?? [];
     if (!is_array($ids)) {
@@ -55,6 +61,7 @@ function admin_ids_post(string $campo): array {
     return array_values(array_unique($resultado));
 }
 
+// Normalizar o formato do envio e validar cada imagem antes de a guardar.
 function admin_uploads(string $campo, int $limite): array {
     if (!isset($_FILES[$campo])) {
         return [];
@@ -108,6 +115,7 @@ function admin_uploads(string $campo, int $limite): array {
     return $uploads;
 }
 
+// Guardar uma imagem enviada numa pasta exclusiva do produto e devolver o seu URL.
 function admin_guardar_upload(array $upload, int $idProduto, string $tipo, array &$ficheirosCriados): string {
     $pasta = __DIR__ . DIRECTORY_SEPARATOR . 'imagens' . DIRECTORY_SEPARATOR . 'produtos'
         . DIRECTORY_SEPARATOR . 'uploads' . DIRECTORY_SEPARATOR . 'produto-' . $idProduto;
@@ -123,6 +131,7 @@ function admin_guardar_upload(array $upload, int $idProduto, string $tipo, array
     return 'imagens/produtos/uploads/produto-' . $idProduto . '/' . rawurlencode($nomeFicheiro);
 }
 
+// Apagar apenas imagens de upload que pertençam à pasta do produto indicado.
 function admin_apagar_imagem_upload(string $caminho, int $idProduto): void {
     $prefixoEsperado = 'imagens/produtos/uploads/produto-' . $idProduto . '/';
     if (strpos($caminho, $prefixoEsperado) !== 0) {
@@ -138,6 +147,7 @@ function admin_apagar_imagem_upload(string $caminho, int $idProduto): void {
     }
 }
 
+// Limpar os ficheiros temporários quando uma operação de gravação falha.
 function admin_limpar_uploads(array $ficheiros): void {
     foreach ($ficheiros as $ficheiro) {
         if (is_file($ficheiro) && !unlink($ficheiro)) {

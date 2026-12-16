@@ -98,6 +98,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 throw new InvalidArgumentException('A sua conta só pode gerir estados de encomendas.');
             }
 
+            // Validar os dados e guardar o produto, a imagem do cartão e a galeria numa transação.
             if ($acao === 'guardar_produto') {
                 $idProdutoRaw = trim($_POST['idProduto'] ?? '');
                 if ($idProdutoRaw === '') {
@@ -321,6 +322,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 exit;
             }
 
+            // Criar ou atualizar uma categoria, incluindo a categoria principal e o slug.
             if ($acao === 'guardar_categoria') {
                 $idCategoriaRaw = trim($_POST['idCategoria'] ?? '');
                 if ($idCategoriaRaw === '') {
@@ -384,6 +386,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 exit;
             }
 
+            // Validar e registar os dados de contacto do novo fornecedor.
             if ($acao === 'guardar_fornecedor') {
                 $nome = trim(admin_post_campo('nome'));
                 $nif = trim(admin_post_campo('nif'));
@@ -431,6 +434,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 exit;
             }
 
+            // Criar uma conta de funcionário com credenciais guardadas de forma segura.
             if ($acao === 'criar_funcionario') {
                 $nome = trim($_POST['nome'] ?? '');
                 $username = trim($_POST['username'] ?? '');
@@ -464,6 +468,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 exit;
             }
 
+            // Retirar um produto do catálogo sem apagar o seu histórico.
             if ($acao === 'desativar_produto') {
                 $idProduto = filter_input(INPUT_POST, 'idProduto', FILTER_VALIDATE_INT);
                 if (!$idProduto) {
@@ -478,6 +483,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 exit;
             }
 
+            // Alterar o estado da encomenda sob bloqueio e guardar a mudança no histórico.
             if ($acao === 'marcar_encomenda_entregue' || $acao === 'marcar_encomenda_paga') {
                 $idEncomendaRaw = trim($_POST['idEncomenda'] ?? '');
                 if (!ctype_digit($idEncomendaRaw) || (int) $idEncomendaRaw < 1) {
@@ -552,6 +558,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 exit;
             }
 
+            // Só eliminar categorias sem produtos associados ou subcategorias.
             if ($acao === 'eliminar_categoria') {
                 $idCategoria = filter_input(INPUT_POST, 'idCategoria', FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
                 if (!$idCategoria) {
@@ -581,6 +588,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
 
             throw new InvalidArgumentException('Ação de administração inválida.');
+        // Reverter gravações incompletas e apresentar mensagens adequadas ao tipo de erro.
         } catch (InvalidArgumentException $ex) {
             if ($pdo->inTransaction()) {
                 $pdo->rollBack();
@@ -604,7 +612,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
-// Preparar os dados e os valores dos formulários apresentados no painel.
+// Preparar as mensagens e as páginas de resultados apresentadas no painel.
 $mensagens = [
     'produto' => 'Produto guardado com sucesso.',
     'categoria' => 'Categoria guardada com sucesso.',
@@ -634,6 +642,7 @@ $paginaHistorico = isset($_GET['pagina_historico']) && is_string($_GET['pagina_h
     ? max(1, min((int) $_GET['pagina_historico'], $totalPaginasHistorico))
     : 1;
 $historicoEncomendas = [];
+// O histórico e a gestão de funcionários são informação exclusiva dos administradores.
 if ($isAdmin) {
     $stmt = $pdo->prepare(
         'SELECT h.IDHistorico, h.EstadoAnterior, h.EstadoNovo, h.Nota, h.DataAlteracao,
@@ -660,6 +669,7 @@ $funcionarios = $isAdmin
     )->fetchAll()
     : [];
 $offsetEncomendas = ($paginaEncomendas - 1) * $encomendasPorPagina;
+// Carregar as encomendas recentes, os artigos associados e os respetivos dados de entrega.
 $stmt = $pdo->prepare(
     'SELECT e.IDEncomenda, e.NumeroEncomenda, e.IDAgendamento, e.NotasCliente,
             e.Estado, e.EstadoPagamento, e.MetodoPagamento,
@@ -680,6 +690,7 @@ $stmt->bindValue(1, $encomendasPorPagina, PDO::PARAM_INT);
 $stmt->bindValue(2, $offsetEncomendas, PDO::PARAM_INT);
 $stmt->execute();
 $encomendas = $stmt->fetchAll();
+// Separar encomendas recorrentes e ordenar primeiro as que aguardam uma ação da equipa.
 $encomendasAgendadas = $pdo->query(
     'SELECT e.IDEncomenda, e.NumeroEncomenda, e.IDAgendamento, e.NumeroCompraAgendada,
             e.NotasCliente, e.Estado, e.EstadoPagamento, e.MetodoPagamento,
@@ -734,6 +745,7 @@ $agendamentosAdmin = $pdo->query(
         a.ComprasDesdeConfirmacao DESC, a.DataProxima ASC, a.IDAgendamento DESC'
 )->fetchAll();
 
+// Preparar filtros, paginação e dados das listas de produtos, categorias e fornecedores.
 $pesquisaProdutos = isset($_GET['pesquisa_produtos']) && is_string($_GET['pesquisa_produtos'])
     ? trim($_GET['pesquisa_produtos'])
     : '';
@@ -846,6 +858,7 @@ unset($parametrosLimparPesquisaProdutos['pesquisa_produtos']);
 $parametrosLimparPesquisaFornecedores = $parametrosPaginacaoFornecedores;
 unset($parametrosLimparPesquisaFornecedores['pesquisa_fornecedores']);
 
+// Abrir os formulários pedidos no URL e, em caso de erro, preservar os valores submetidos.
 $produtoEdicao = $produtoVazio;
 $mostrarFormularioProduto = isset($_GET['novo_produto']);
 if (isset($_GET['editar_produto']) && is_string($_GET['editar_produto']) && ctype_digit($_GET['editar_produto'])) {
@@ -959,6 +972,7 @@ if ($erro !== '' && $_SERVER['REQUEST_METHOD'] === 'POST') {
       <div class="admin-alert admin-alert-error" role="alert"><?= e($erro) ?></div>
     <?php endif; ?>
 
+    <!-- A equipa acompanha aqui as encomendas normais e atualiza os seus estados. -->
     <section class="admin-section" id="encomendas">
       <div class="admin-section-heading">
         <div>
@@ -1065,6 +1079,7 @@ if ($erro !== '' && $_SERVER['REQUEST_METHOD'] === 'POST') {
       <?php endif; ?>
     </section>
 
+    <!-- Rever encomendas e ciclos de compra recorrentes antes da renovação seguinte. -->
     <section class="admin-section" id="encomendas-agendadas">
       <div class="admin-section-heading">
         <div>
@@ -1172,6 +1187,7 @@ if ($erro !== '' && $_SERVER['REQUEST_METHOD'] === 'POST') {
     </section>
 
     <?php if ($isAdmin): ?>
+    <!-- Registo cronológico das mudanças efetuadas às encomendas. -->
     <section class="admin-section" id="historico">
       <div class="admin-section-heading">
         <div>
@@ -1231,6 +1247,7 @@ if ($erro !== '' && $_SERVER['REQUEST_METHOD'] === 'POST') {
       <?php endif; ?>
     </section>
 
+    <!-- Pesquisa, edição e gestão do catálogo de produtos e respetivas imagens. -->
     <section class="admin-section" id="produtos">
       <div class="admin-section-heading">
         <div>
@@ -1465,6 +1482,7 @@ if ($erro !== '' && $_SERVER['REQUEST_METHOD'] === 'POST') {
       <?php endif; ?>
     </section>
 
+    <!-- Criar, editar, ativar e remover categorias do catálogo. -->
     <section class="admin-section" id="categorias">
       <div class="admin-section-heading">
         <div>
@@ -1562,6 +1580,7 @@ if ($erro !== '' && $_SERVER['REQUEST_METHOD'] === 'POST') {
       <?php endif; ?>
     </section>
 
+    <!-- Registar fornecedores e procurar os já associados a produtos. -->
     <section class="admin-section" id="fornecedores">
       <div class="admin-section-heading">
         <div>
@@ -1657,6 +1676,7 @@ if ($erro !== '' && $_SERVER['REQUEST_METHOD'] === 'POST') {
       <?php endif; ?>
     </section>
 
+    <!-- Criar contas de funcionário; esta secção só é apresentada a administradores. -->
     <section class="admin-section" id="funcionarios">
       <div class="admin-section-heading">
         <div>

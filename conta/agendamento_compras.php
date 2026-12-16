@@ -2,6 +2,7 @@
 
 require_once __DIR__ . '/gastos.php';
 
+// Prepara as tabelas e adapta o esquema existente à funcionalidade de compras recorrentes.
 function agendamentos_compras_preparar(PDO $pdo): void {
     static $preparada = false;
     if ($preparada) {
@@ -10,6 +11,7 @@ function agendamentos_compras_preparar(PDO $pdo): void {
 
     gastos_limite_preparar($pdo);
     listas_compras_preparar($pdo);
+    // Cria a estrutura principal do agendamento e as relações com conta, lista e morada.
     $pdo->exec(
         'CREATE TABLE IF NOT EXISTS AgendamentoCompra (
             IDAgendamento INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
@@ -51,6 +53,7 @@ function agendamentos_compras_preparar(PDO $pdo): void {
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4'
     );
 
+    // Atualiza o conjunto de estados quando a tabela já existia numa versão anterior.
     $stmt = $pdo->query("SHOW COLUMNS FROM AgendamentoCompra LIKE 'Estado'");
     $colunaEstado = $stmt->fetch();
     if (!$colunaEstado) {
@@ -64,13 +67,16 @@ function agendamentos_compras_preparar(PDO $pdo): void {
         );
     }
 
+    // Acrescenta os campos de aprovação que faltarem nas instalações existentes.
     $stmt = $pdo->query("SHOW COLUMNS FROM AgendamentoCompra LIKE 'HashUltimaAprovacao'");
     if (!$stmt->fetch()) {
         $pdo->exec('ALTER TABLE AgendamentoCompra ADD HashUltimaAprovacao CHAR(64) DEFAULT NULL AFTER ComprasDesdeConfirmacao');
     }
 
+    // Liga as encomendas recorrentes ao agendamento correspondente.
     $stmt = $pdo->query("SHOW COLUMNS FROM Encomenda LIKE 'IDAgendamento'");
     if (!$stmt->fetch()) {
+        // Acrescenta à encomenda a referência e o índice necessários ao agendamento.
         $pdo->exec(
             'ALTER TABLE Encomenda
              ADD IDAgendamento INT UNSIGNED DEFAULT NULL,
@@ -82,6 +88,7 @@ function agendamentos_compras_preparar(PDO $pdo): void {
         );
     }
 
+    // Associa encomendas antigas ao agendamento através da referência já registada.
     $pdo->exec(
         'UPDATE Encomenda e
          INNER JOIN AgendamentoCompra a
@@ -94,6 +101,7 @@ function agendamentos_compras_preparar(PDO $pdo): void {
     $preparada = true;
 }
 
+// Calcula a próxima data semanal ou mensal, respeitando o último dia do mês.
 function agendamento_proxima_data(string $dataAtual, string $frequencia, int $diaDoMes): string {
     $data = DateTimeImmutable::createFromFormat('!Y-m-d', $dataAtual);
     if (!$data || $data->format('Y-m-d') !== $dataAtual) {
@@ -117,6 +125,7 @@ function agendamento_proxima_data(string $dataAtual, string $frequencia, int $di
     )->format('Y-m-d');
 }
 
+// Avança as ocorrências vencidas até encontrar uma data futura.
 function agendamento_data_futura(string $dataAtual, string $frequencia, int $diaDoMes, string $hoje): string {
     $data = $dataAtual;
     while ($data <= $hoje) {
@@ -126,6 +135,7 @@ function agendamento_data_futura(string $dataAtual, string $frequencia, int $dia
     return $data;
 }
 
+// Calcula preços, portes, disponibilidade e uma assinatura do conteúdo da lista.
 function agendamento_previsualizar(PDO $pdo, int $idLista, bool $bloquearStock = false): array {
     $sql = 'SELECT il.Quantidade, p.IDProduto, p.SKU, p.Nome, p.Unidade, p.Preco, p.PrecoPromocional,
                    p.TaxaIVA, p.StockQuantidade, p.Ativo
@@ -140,6 +150,7 @@ function agendamento_previsualizar(PDO $pdo, int $idLista, bool $bloquearStock =
     $stmt = $pdo->prepare($sql);
     $stmt->execute([$idLista]);
     $itens = $stmt->fetchAll();
+    // Aplica o preço válido e confirma que cada artigo continua ativo e com stock.
     $subtotal = 0.0;
     $disponivel = (bool) $itens;
 
@@ -163,6 +174,7 @@ function agendamento_previsualizar(PDO $pdo, int $idLista, bool $bloquearStock =
     }
     unset($item);
 
+    // A assinatura permite detetar alterações entre a apresentação e a confirmação.
     $custoEnvio = $subtotal > 35 ? 0.0 : 3.99;
     $conteudo = [];
     foreach ($itens as $item) {
@@ -192,11 +204,13 @@ function agendamento_previsualizar(PDO $pdo, int $idLista, bool $bloquearStock =
     ];
 }
 
+// Regista a encomenda recorrente, os artigos, os movimentos de stock e o seu estado inicial.
 function agendamento_criar_encomenda(PDO $pdo, array $agendamento, array $previsao, string $dataEntrega): string {
     if (!$previsao['itens'] || !$previsao['disponivel']) {
         throw new RuntimeException('Os artigos ou o stock mudaram. Reveja a lista antes de confirmar.');
     }
 
+    // Guarda a encomenda com a morada e o método de pagamento já confirmados.
     $numeroEncomenda = 'OC-' . date('Y') . '-' . strtoupper(bin2hex(random_bytes(6)));
     $numeroCompraAgendada = (int) $agendamento['ComprasDesdeConfirmacao'] + 1;
     $pdo->prepare(
@@ -230,6 +244,7 @@ function agendamento_criar_encomenda(PDO $pdo, array $agendamento, array $previs
     ]);
     $idEncomenda = (int) $pdo->lastInsertId();
 
+    // Atualiza o stock e regista cada linha da encomenda e o respetivo movimento.
     $stmtItem = $pdo->prepare(
         'INSERT INTO ItemEncomenda
             (IDEncomenda, IDProduto, SKU, NomeProduto, Quantidade, PrecoUnitario, TaxaIVA)
@@ -272,6 +287,7 @@ function agendamento_criar_encomenda(PDO $pdo, array $agendamento, array $previs
         ]);
     }
 
+    // Mantém o histórico de estados coerente com a criação da encomenda.
     $pdo->prepare(
         'INSERT INTO HistoricoEstadoEncomenda
             (IDEncomenda, EstadoAnterior, EstadoNovo, IDUtilizador, Nota)
@@ -285,6 +301,7 @@ function agendamento_criar_encomenda(PDO $pdo, array $agendamento, array $previs
     return $numeroEncomenda;
 }
 
+// Processa as ocorrências vencidas, encaminhando para aprovação as que já não são iguais.
 function agendamentos_processar(PDO $pdo, string $hoje): array {
     $stmt = $pdo->prepare(
         'SELECT IDAgendamento
@@ -300,6 +317,7 @@ function agendamentos_processar(PDO $pdo, string $hoje): array {
         'ignoradas' => 0,
     ];
 
+    // Bloqueia cada agendamento individualmente para evitar processamento duplicado.
     foreach ($ids as $idAgendamento) {
         $pdo->beginTransaction();
         try {
@@ -336,6 +354,7 @@ function agendamentos_processar(PDO $pdo, string $hoje): array {
                 continue;
             }
 
+            // Compara artigos, preços e limite de despesa com a última aprovação.
             $previsao = agendamento_previsualizar(
                 $pdo,
                 (int) $agendamento['IDListaCompra'],
@@ -366,6 +385,7 @@ function agendamentos_processar(PDO $pdo, string $hoje): array {
                     . number_format((float) $limiteCompra, 2, ',', '.') . ' €.';
             }
 
+            // Exige intervenção do cliente quando o conteúdo mudou ou não é válido.
             if ($motivosAprovacao) {
                 $pdo->prepare(
                     'UPDATE AgendamentoCompra
@@ -381,6 +401,7 @@ function agendamentos_processar(PDO $pdo, string $hoje): array {
                 continue;
             }
 
+            // Se tudo continua aprovado, cria a encomenda e calcula a próxima ocorrência.
             $dataAgendada = (string) $agendamento['DataProxima'];
             $dataEntrega = $dataAgendada < $hoje ? $hoje : $dataAgendada;
             $numeroEncomenda = agendamento_criar_encomenda(

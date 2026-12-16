@@ -3,13 +3,14 @@ require __DIR__ . '/ligacao.php';
 require __DIR__ . '/listas_compras.php';
 require __DIR__ . '/agendamento_compras.php';
 
-// Validar a sessão e confirmar que a conta pode gerir agendamentos de cliente.
+// Valida a sessão e confirma que a conta pode gerir os agendamentos do cliente.
 if (empty($_SESSION['utilizador_id'])) {
     header('Location: conta.php');
     exit;
 }
 
 gastos_limite_preparar($pdo);
+// Carrega os dados da conta e impede o acesso a contas inativas ou de funcionário.
 $idUtilizador = (int) $_SESSION['utilizador_id'];
 $stmt = $pdo->prepare('SELECT Tipo, Ativo, LimiteCompra FROM Utilizador WHERE IDUtilizador = ? LIMIT 1');
 $stmt->execute([$idUtilizador]);
@@ -30,8 +31,9 @@ $frequencias = ['semanal', 'mensal'];
 $metodosPagamento = ['mbway', 'multibanco', 'cartao', 'paypal', 'pagamento_entrega'];
 $dataHoje = date('Y-m-d');
 
-// Processar criação, alteração e confirmação de ocorrências agendadas.
+// Processa a criação, alteração e confirmação de ocorrências agendadas.
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    // Rejeita pedidos sem token válido antes de interpretar qualquer ação submetida.
     if (!csrf_valido()) {
         http_response_code(400);
         $erro = 'Pedido inválido. Atualize a página e tente novamente.';
@@ -39,6 +41,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $acao = isset($_POST['acao']) && is_string($_POST['acao']) ? $_POST['acao'] : '';
         $idAgendamento = filter_input(INPUT_POST, 'id_agendamento', FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
 
+        // Cria ou atualiza um agendamento depois de validar a lista, morada e recorrência.
         if ($acao === 'criar' || $acao === 'alterar') {
             $idLista = filter_input(INPUT_POST, 'id_lista', FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
             $idMorada = filter_input(INPUT_POST, 'id_morada', FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
@@ -86,6 +89,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 } elseif (!$morada) {
                     $erro = 'Selecione uma morada guardada válida.';
                 } elseif ($acao === 'criar') {
+                    // Cria o agendamento e a primeira encomenda na mesma transação.
                     $pdo->beginTransaction();
                     try {
                         $pdo->prepare(
@@ -180,6 +184,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         throw $erroTransacao;
                     }
                 } elseif ($idAgendamento) {
+                    // Atualiza um agendamento existente, preservando o seu estado quando aplicável.
                     $pdo->beginTransaction();
                     try {
                         $stmt = $pdo->prepare(
@@ -248,6 +253,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 }
             }
         } elseif ($acao === 'criar_primeira_encomenda' && $idAgendamento) {
+            // Regista a primeira encomenda quando o agendamento ainda não tem uma encomenda criada.
             $metodoPagamento = isset($_POST['metodo_pagamento']) && is_string($_POST['metodo_pagamento'])
                 ? $_POST['metodo_pagamento']
                 : '';
@@ -336,6 +342,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 }
             }
         } elseif ($acao === 'aprovar' && $idAgendamento) {
+            // Confirma uma ocorrência que ficou pendente por alterações de preço, artigos ou stock.
             $hashSubmetido = isset($_POST['hash_conteudo']) && is_string($_POST['hash_conteudo'])
                 ? $_POST['hash_conteudo']
                 : '';
@@ -423,6 +430,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 }
             }
         } elseif ($acao === 'ignorar' && $idAgendamento) {
+            // Ignora apenas a ocorrência atual e mantém a próxima data de renovação.
             $pdo->beginTransaction();
             try {
                 $stmt = $pdo->prepare(
@@ -465,6 +473,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 throw $erroTransacao;
             }
         } elseif (in_array($acao, ['continuar', 'cancelar'], true) && $idAgendamento) {
+            // Permite renovar o ciclo de confirmações ou terminar o agendamento.
             $stmt = $pdo->prepare(
                 'SELECT Estado, Frequencia, DataProxima, DiaDoMes
                  FROM AgendamentoCompra
@@ -511,7 +520,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
-// Carregar listas, moradas e agendamentos que alimentam a página.
+// Carrega os dados do utilizador e as previsões que alimentam os formulários e cartões.
 $stmt = $pdo->prepare(
     'SELECT IDListaCompra, Nome
      FROM ListaCompra
@@ -573,7 +582,7 @@ $nomesEstado = [
 ];
 ?>
 <!DOCTYPE html>
-<!-- Apresentar formulários e estado das compras agendadas. -->
+<!-- Estrutura da página com formulários, listas e estado das compras agendadas. -->
 <html lang="pt-PT">
 <head>
   <meta charset="UTF-8">
@@ -582,6 +591,7 @@ $nomesEstado = [
   <link rel="stylesheet" href="../css/agendamentos/agendamentos.css">
 </head>
 <body>
+  <!-- Cabeçalho com regresso ao perfil do cliente. -->
   <header class="account-header">
     <a class="brand" href="../index.php" aria-label="Cantinho - página inicial">
       <span class="brand-mark" aria-hidden="true">
@@ -591,6 +601,7 @@ $nomesEstado = [
     </a>
     <a class="back-link" href="perfil.php">Voltar à minha conta</a>
   </header>
+  <!-- Área principal para criar, consultar e gerir compras recorrentes. -->
   <main class="account-main schedule-main">
     <div class="intro">
       <p class="eyebrow">A sua conta Cantinho</p>
@@ -601,6 +612,7 @@ $nomesEstado = [
     <?php if ($ok): ?><div class="alert alert-ok" role="status"><?= e($ok) ?></div><?php endif; ?>
     <?php if ($erro !== ''): ?><div class="alert alert-error" role="alert"><?= e($erro) ?></div><?php endif; ?>
 
+    <!-- A criação associa uma lista e uma morada a uma frequência e data de entrega. -->
     <?php if ($listas && $moradas): ?>
       <section class="account-card schedule-create">
         <h2>Criar agendamento</h2>
@@ -675,6 +687,7 @@ $nomesEstado = [
       <section class="account-card"><p>Crie primeiro uma lista de compras com artigos.</p><a class="btn-small btn-secondary" href="carrinho.php">Ver listas de compras</a></section>
     <?php endif; ?>
 
+    <!-- Mostra preços, quantidades e disponibilidade antes de confirmar um agendamento. -->
     <section class="account-card schedule-list-contents" id="conteudos-listas">
       <h2>Conteúdo das listas</h2>
       <p>Consulte os produtos, quantidades, preços atuais e disponibilidade antes de agendar uma compra.</p>
@@ -724,6 +737,7 @@ $nomesEstado = [
       <a class="btn-small btn-secondary" href="carrinho.php#shopping-lists-title">Editar listas</a>
     </section>
 
+    <!-- Cada cartão reúne o estado e as ações disponíveis para um agendamento. -->
     <section class="account-card schedule-list">
       <h2>Os seus agendamentos</h2>
       <?php if (!$agendamentos): ?>
@@ -756,6 +770,7 @@ $nomesEstado = [
                   <?= e($agendamento['UltimoResultado']) ?>
                 </p>
               <?php endif; ?>
+              <!-- Permite confirmar a primeira encomenda do agendamento. -->
               <?php if ($agendamento['Estado'] === 'ativo'
                   && empty($agendamento['NumeroUltimaEncomenda'])
                   && (int) $agendamento['ComprasDesdeConfirmacao'] === 0
@@ -800,6 +815,7 @@ $nomesEstado = [
                   </label>
                 </form>
               <?php endif; ?>
+              <!-- Pede nova confirmação quando os artigos, preços ou disponibilidade mudaram. -->
               <?php if ($agendamento['Estado'] === 'aguardar_aprovacao'): ?>
                 <?php $previsao = $agendamento['Previsao']; ?>
                 <section class="schedule-preview" aria-label="Conteúdo da encomenda a confirmar">
@@ -863,6 +879,7 @@ $nomesEstado = [
                   </form>
                 </section>
               <?php endif; ?>
+              <!-- Permite iniciar um novo ciclo de compras recorrentes. -->
               <?php if ($agendamento['Estado'] === 'aguardar_confirmacao'): ?>
                 <div class="schedule-actions">
                   <form method="post" action="agendamentos.php">
@@ -873,6 +890,7 @@ $nomesEstado = [
                   </form>
                 </div>
               <?php endif; ?>
+              <!-- Mantém as opções de edição e cancelamento junto ao respetivo agendamento. -->
               <?php if (in_array($agendamento['Estado'], ['ativo', 'aguardar_aprovacao', 'aguardar_confirmacao'], true)): ?>
                 <details class="schedule-edit">
                   <summary>
@@ -948,6 +966,7 @@ $nomesEstado = [
       <?php endif; ?>
     </section>
   </main>
+  <!-- Diálogo para rever o conteúdo e selecionar o pagamento antes de submeter o agendamento. -->
   <dialog class="schedule-payment-dialog" id="schedule-payment-dialog" aria-labelledby="schedule-payment-title">
     <div class="schedule-payment-dialog-content">
       <div class="schedule-payment-dialog-heading">
@@ -986,6 +1005,7 @@ $nomesEstado = [
     </div>
   </dialog>
   <script>
+    // Interceta o envio inicial, apresenta a confirmação e só depois prepara os campos do pedido.
     (() => {
       const dialog = document.getElementById('schedule-payment-dialog');
       if (!dialog) {
@@ -1011,6 +1031,7 @@ $nomesEstado = [
           return;
         }
 
+        // Atualiza a assinatura da lista e avisa quando o total excede o limite definido.
         const listSelect = paymentForm.querySelector('select[name="id_lista"]');
         const limitWarning = document.getElementById('schedule-create-limit-warning');
         const updateContentHash = () => {
@@ -1038,6 +1059,7 @@ $nomesEstado = [
           updateContentHash();
         }
 
+        // Abre o diálogo na primeira submissão e deixa passar apenas a confirmação final.
         paymentForm.addEventListener('submit', event => {
           if (paymentForm.dataset.confirmed === '1') {
             return;
@@ -1058,6 +1080,7 @@ $nomesEstado = [
         });
       });
 
+      // Verifica as escolhas obrigatórias e copia-as para o formulário ativo.
       document.getElementById('schedule-payment-cancel').addEventListener('click', () => dialog.close());
       confirmButton.addEventListener('click', () => {
         const selectedMethod = dialog.querySelector('input[name="schedule-payment-choice"]:checked');

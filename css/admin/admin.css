@@ -1,3 +1,4 @@
+/* Cores e elementos base do painel reservado à equipa da loja. */
 :root {
   color-scheme: light;
   --admin-ink: #18352b;
@@ -55,6 +56,7 @@ body.admin-page {
   -webkit-tap-highlight-color: transparent;
 }
 
+/* Barra superior, identificação da loja e navegação entre secções. */
 .admin-topbar {
   position: relative;
   z-index: 2;
@@ -312,6 +314,7 @@ body.admin-page {
   font-size: 12px;
 }
 
+/* Pesquisa, paginação e campos de criação ou edição de registos. */
 .admin-form {
   margin: 22px 0;
   padding: clamp(18px, 3vw, 26px);
@@ -463,6 +466,7 @@ body.admin-page {
   background: #f6faf6;
 }
 
+/* Cartões do catálogo, estados de stock e gestão de imagens de produto. */
 .admin-product-list {
   display: grid;
   gap: 10px;
@@ -632,6 +636,7 @@ body.admin-page {
   font-weight: 750;
 }
 
+/* Tabelas de encomendas, histórico e ações disponíveis para a equipa. */
 .admin-orders-table {
   min-width: 1040px;
 }
@@ -869,6 +874,7 @@ body.admin-page {
   outline-offset: 3px;
 }
 
+/* Adaptar o painel e as tabelas a ecrãs médios e pequenos. */
 @media (max-width: 900px) {
   .admin-product-card {
     grid-template-columns: minmax(180px, 1fr) auto;
@@ -1013,6 +1019,7 @@ body.admin-page {
   }
 }
 
+/* Respeitar a preferência do utilizador por movimento reduzido. */
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

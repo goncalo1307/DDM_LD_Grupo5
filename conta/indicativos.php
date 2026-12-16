@@ -1,4 +1,5 @@
 <?php
+// Fornece as regras de validação e formatação dos indicativos usados nos formulários.
 return [
     'pt' => ['pais' => 'Portugal', 'aliases' => ['portugal', 'pt'], 'codigo' => '351', 'min' => 9, 'max' => 9, 'grupos' => [3, 3, 3]],
     'es' => ['pais' => 'Espanha', 'aliases' => ['espanha', 'spain', 'es'], 'codigo' => '34', 'min' => 9, 'max' => 9, 'grupos' => [3, 3, 3]],

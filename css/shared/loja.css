@@ -1,3 +1,4 @@
+/* Cores comuns e estilos base partilhados pelas páginas públicas da loja. */
 :root {
   --cream: #FFFDF2;
   --green: #18352B;
@@ -43,6 +44,7 @@ button {
   cursor: pointer;
 }
 
+/* Cabeçalho, marca, navegação e campos de pesquisa da loja. */
 .announcement {
   background: var(--yellow);
   padding: 10px 20px;
@@ -283,6 +285,7 @@ main {
   padding: 28px 24px 0;
 }
 
+/* Apresentação inicial da loja e grelha de categorias do catálogo. */
 .hero {
   display: grid;
   grid-template-columns: 1.05fr .95fr;
@@ -389,6 +392,7 @@ h1 {
   font-size: 20px;
 }
 
+/* Filtros de categoria, cartões de produto e controlos do carrinho. */
 .products-section {
   padding: 64px 0;
 }
@@ -893,6 +897,7 @@ h2 {
   display: block;
 }
 
+/* Conteúdo da página de produto, incluindo imagens e informação de stock. */
 .product-detail-main {
   min-height: 55vh;
   padding-top: 28px;
@@ -1341,6 +1346,7 @@ h2 {
   margin-top: 24px;
 }
 
+/* Bloco institucional e rodapé reutilizados nas páginas públicas. */
 .about {
   background: var(--green);
   color: white;
@@ -1490,6 +1496,7 @@ footer p {
   margin-top: 4px;
 }
 
+/* Ajustar a disposição da loja a tablets e ecrãs intermédios. */
 @media (max-width: 950px) {
   nav.desktop {
     gap: 15px;
@@ -1518,6 +1525,7 @@ footer p {
   }
 }
 
+/* Simplificar cabeçalho, catálogo e cartões nos ecrãs de telemóvel. */
 @media (max-width: 700px) {
   .header-inner {
     padding: 12px 16px;
@@ -1715,6 +1723,7 @@ footer p {
   }
 }
 
+/* Evitar que os controlos do catálogo transbordem em ecrãs muito estreitos. */
 @media (max-width: 380px) {
   .brand {
     font-size: 21px;

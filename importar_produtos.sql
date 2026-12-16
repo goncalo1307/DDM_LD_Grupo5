@@ -1,16 +1,17 @@
--- Importa os 18 produtos e as respetivas imagens para uma base o_cantinho
--- já criada com as tabelas Categoria, Produto e ProdutoImagem.
+-- Importa os 18 produtos e as respetivas imagens para a base de dados o_cantinho.
+-- A base deve ter sido criada previamente com as tabelas Categoria, Produto e ProdutoImagem.
 -- Os preços e stocks são valores iniciais de demonstração.
 
 START TRANSACTION;
 
--- Mantém a referência do produto Banana existente no dump antigo.
+-- Mantém a referência do produto Banana que já existe no dump antigo.
 UPDATE Produto
 SET SKU = 'FRU-BAN-001'
 WHERE IDProduto = 1
   AND LOWER(Nome) = 'banana'
   AND SKU = 'CAM-AZL-M';
 
+-- Inserir os produtos de demonstração ou atualizar os que já existam pelo SKU.
 INSERT INTO Produto
     (SKU, Nome, Descricao, Marca, IDCategoria, IDFornecedor, Preco, PrecoPromocional,
      TaxaIVA, Unidade, StockQuantidade, StockMinimo, Alergenios, Imagem, Destaque, Ativo)
@@ -50,6 +51,7 @@ ON DUPLICATE KEY UPDATE
     Destaque = VALUES(Destaque),
     Ativo = VALUES(Ativo);
 
+-- Associar fotografias adicionais às respetivas fichas, sem duplicar caminhos.
 INSERT INTO ProdutoImagem (IDProduto, Caminho, Ordem)
 SELECT Produto.IDProduto, Imagens.Caminho, Imagens.Ordem
 FROM (
@@ -86,4 +88,5 @@ WHERE NOT EXISTS (
       AND ProdutoImagem.Caminho = Imagens.Caminho
 );
 
+-- Confirmar em conjunto as alterações ao catálogo e às respectivas galerias.
 COMMIT;

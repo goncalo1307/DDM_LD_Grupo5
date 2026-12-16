@@ -1,3 +1,4 @@
+/* Reutilizar a área de conta e distinguir visualmente os estados dos agendamentos. */
 @import url("../shared/conta.css");
 
 .schedule-status-ativo {

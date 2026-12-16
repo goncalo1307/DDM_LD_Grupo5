@@ -1,3 +1,4 @@
+/* Reutilizar o tema da loja e definir as secções da página institucional. */
 @import url("../shared/loja.css");
 
 main {
@@ -5,6 +6,7 @@ main {
   padding: 0;
 }
 
+/* Destaque inicial com a mensagem principal e imagens da loja. */
 .about-hero {
   position: relative;
   overflow: hidden;
@@ -237,6 +239,7 @@ main {
   font-size: 17px;
 }
 
+/* Apresentar a história, os valores e o compromisso do Cantinho. */
 .about-intro {
   max-width: 1200px;
   margin: 0 auto;
@@ -376,6 +379,7 @@ main {
   color: rgba(255, 253, 242, .83);
 }
 
+/* Realçar o compromisso da loja e encaminhar o visitante para o catálogo. */
 .about-promise {
   display: grid;
   max-width: 1200px;
@@ -492,6 +496,7 @@ main {
   font-size: 30px;
 }
 
+/* Reorganizar as imagens e os blocos de texto em ecrãs médios. */
 @media (max-width: 950px) {
   .about-hero-inner {
     min-height: 500px;
@@ -531,6 +536,7 @@ main {
   }
 }
 
+/* Empilhar as secções institucionais em ecrãs de telemóvel. */
 @media (max-width: 700px) {
   .about-hero-inner {
     width: min(100% - 40px, 520px);

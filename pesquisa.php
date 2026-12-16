@@ -1,4 +1,5 @@
 <?php
+// Carregar os serviços partilhados e obter o termo de pesquisa com segurança.
 require __DIR__ . '/conta/ligacao.php';
 require_once __DIR__ . '/conta/contexto_navegacao.php';
 require __DIR__ . '/produto_imagens.php';
@@ -15,6 +16,7 @@ if ($contextoNavegacao['logado']) {
 $feedbackCarrinho = $_SESSION['feedback_carrinho'] ?? null;
 unset($_SESSION['feedback_carrinho']);
 
+// Pesquisar por nome ou marca; sem termo, apresentar o catálogo completo.
 if ($query !== '') {
     $stmt = $pdo->prepare(
         'SELECT IDProduto, Nome, Marca, Preco, PrecoPromocional,
@@ -48,6 +50,7 @@ $titulo = $query !== '' ? 'Pesquisa: ' . $query . ' | Cantinho Mercado' : 'Pesqu
 <body class="search-page-body">
   <?php require __DIR__ . '/componentes/navbar.php'; ?>
 
+  <!-- Mostrar a confirmação da última ação no carrinho, quando aplicável. -->
   <?php if (is_array($feedbackCarrinho) && isset($feedbackCarrinho['mensagem'], $feedbackCarrinho['tipo'])): ?>
     <div class="cart-feedback <?= $feedbackCarrinho['tipo'] === 'ok' ? 'cart-feedback-ok' : 'cart-feedback-error' ?>"
          id="cartFeedback"
@@ -57,6 +60,7 @@ $titulo = $query !== '' ? 'Pesquisa: ' . $query . ' | Cantinho Mercado' : 'Pesqu
   <?php endif; ?>
 
   <main class="search-results-main">
+    <!-- Resumo da pesquisa seguido dos cartões de produto correspondentes. -->
     <section class="search-intro">
       <a href="index.php" class="search-back-link">← Voltar à página inicial</a>
       <p class="section-kicker">Encontre o que precisa</p>
@@ -154,6 +158,7 @@ $titulo = $query !== '' ? 'Pesquisa: ' . $query . ' | Cantinho Mercado' : 'Pesqu
 
   <script src="javascript.js"></script>
   <script>
+    // Retirar a confirmação temporária e fechar o menu da conta ao clicar fora.
     var cartFeedback = document.getElementById('cartFeedback');
     if (cartFeedback) {
       window.setTimeout(function () {

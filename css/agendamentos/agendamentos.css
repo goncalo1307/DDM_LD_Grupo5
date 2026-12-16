@@ -1,5 +1,7 @@
+/* Reutilizar os componentes de conta e desenhar os formulários de agendamento. */
 @import url("../shared/conta.css");
 
+/* Formulário de periodicidade, morada e condições das compras recorrentes. */
 .schedule-main {
   max-width: 920px;
   margin-top: 48px;
@@ -79,6 +81,7 @@
   margin-top: 4px;
 }
 
+/* Janela de confirmação e escolha do método de pagamento do agendamento. */
 .schedule-payment-dialog {
   width: min(580px, calc(100% - 32px));
   max-height: calc(100% - 32px);
@@ -247,6 +250,7 @@
   font-weight: 700;
 }
 
+/* Cartões, pré-visualização do conteúdo e ações de cada agendamento. */
 .schedule-list-detail {
   padding: 16px;
   border: 1px solid var(--border);
@@ -494,6 +498,7 @@
   color: inherit;
 }
 
+/* Empilhar campos e ações para facilitar a utilização em telemóvel. */
 @media (max-width: 640px) {
   .schedule-main .account-card form.schedule-form {
     grid-template-columns: 1fr;

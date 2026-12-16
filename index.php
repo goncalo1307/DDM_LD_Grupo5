@@ -1,16 +1,19 @@
 <?php
+// Carregar as funções partilhadas pela loja e preparar a sessão de navegação.
 require __DIR__ . '/conta/ligacao.php';
 require_once __DIR__ . '/conta/contexto_navegacao.php';
 require __DIR__ . '/produto_imagens.php';
 require __DIR__ . '/conta/listas_compras.php';
 
 if (isset($_GET['q']) && is_string($_GET['q']) && trim($_GET['q']) !== '') {
+    // Encaminhar pesquisas para a página própria, mantendo o termo na barra de endereço.
     header('Location: pesquisa.php?q=' . rawurlencode(trim($_GET['q'])));
     exit;
 }
 
 $contextoNavegacao = contexto_navegacao($pdo);
 $listasCompra = [];
+// As listas guardadas só são necessárias para quem já iniciou sessão.
 if ($contextoNavegacao['logado']) {
     listas_compras_preparar($pdo);
     $listasCompra = listas_compras_do_utilizador($pdo, (int) $_SESSION['utilizador_id']);
@@ -19,6 +22,7 @@ if ($contextoNavegacao['logado']) {
 $feedbackCarrinho = $_SESSION['feedback_carrinho'] ?? null;
 unset($_SESSION['feedback_carrinho']);
 
+// Organizar as categorias por categoria principal para construir o filtro em árvore.
 $categoriasFiltro = $pdo->query(
     'SELECT IDCategoria, IDCategoriaPai, Nome
      FROM Categoria
@@ -32,6 +36,7 @@ foreach ($categoriasFiltro as $categoriaFiltro) {
 
 $categoriaSelecionada = null;
 $idCategoria = null;
+// Validar a categoria pedida e distinguir identificadores inválidos de categorias inexistentes.
 if (isset($_GET['categoria'])) {
     $idCategoriaRaw = is_string($_GET['categoria']) ? $_GET['categoria'] : '';
     if (!ctype_digit($idCategoriaRaw) || (int) $idCategoriaRaw < 1) {
@@ -48,6 +53,7 @@ if (isset($_GET['categoria'])) {
     }
 }
 
+// Usar a mesma consulta base tanto no catálogo completo como no catálogo filtrado.
 $sqlProdutos = 'SELECT p.IDProduto, p.Nome, p.Marca, p.Preco, p.PrecoPromocional,
                        p.Unidade, p.Imagem, p.Destaque
                 FROM Produto p
@@ -75,6 +81,7 @@ if ($idCategoria !== null) {
 <body>
   <?php require __DIR__ . '/componentes/navbar.php'; ?>
 
+  <!-- Mostrar o resultado da última operação no carrinho, se existir. -->
   <?php if (is_array($feedbackCarrinho) && isset($feedbackCarrinho['mensagem'], $feedbackCarrinho['tipo'])): ?>
     <div class="cart-feedback <?= $feedbackCarrinho['tipo'] === 'ok' ? 'cart-feedback-ok' : 'cart-feedback-error' ?>"
          id="cartFeedback"
@@ -84,6 +91,7 @@ if ($idCategoria !== null) {
   <?php endif; ?>
 
   <main>
+    <!-- Apresentação da loja e ligação direta para o catálogo. -->
     <section class="hero">
       <div class="hero-copy">
         <span class="eyebrow">Do produtor à sua mesa</span>
@@ -101,6 +109,7 @@ if ($idCategoria !== null) {
       </div>
     </section>
 
+    <!-- Filtro por categorias e grelha com os produtos disponíveis. -->
     <section class="products-section" id="categorias">
       <div class="section-heading">
         <div>
@@ -217,6 +226,7 @@ if ($idCategoria !== null) {
     </section>
   </main>
 
+  <!-- Resumo da proposta da loja e acesso à página institucional. -->
   <section class="about" id="sobre">
     <div class="about-inner">
       <div>
@@ -239,6 +249,7 @@ if ($idCategoria !== null) {
 
   <script src="javascript.js"></script>
   <script>
+    // Remover a confirmação temporária do carrinho e fechar o menu ao clicar fora dele.
     var cartFeedback = document.getElementById('cartFeedback');
     if (cartFeedback) {
       window.setTimeout(function () {
@@ -246,7 +257,7 @@ if ($idCategoria !== null) {
       }, 3000);
     }
 
-    // Fecha o menu da conta ao clicar fora
+    // Fechar o menu da conta quando se clica fora dele.
     document.addEventListener('click', function (ev) {
       var menu = document.getElementById('userMenu');
       if (menu && menu.open && !menu.contains(ev.target)) menu.open = false;

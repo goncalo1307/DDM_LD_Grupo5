@@ -1,5 +1,6 @@
 <?php
 
+// Garante que a coluna opcional do limite de compra existe antes de ser utilizada.
 function gastos_limite_preparar(PDO $pdo): void {
     static $preparada = false;
     if ($preparada) {
@@ -13,15 +14,18 @@ function gastos_limite_preparar(PDO $pdo): void {
     $preparada = true;
 }
 
+// Compara valores em cêntimos para evitar diferenças de arredondamento em números decimais.
 function gastos_limite_excedido(float $total, ?float $limite): bool {
     return $limite !== null
         && (int) round($total * 100) > (int) round($limite * 100);
 }
 
+// Evita que valores exportados para CSV sejam interpretados como fórmulas por uma folha de cálculo.
 function gastos_csv_texto_seguro(string $valor): string {
     return preg_match('/^[\t\r\n ]*[=+\-@]/', $valor) ? "'" . $valor : $valor;
 }
 
+// Calcula os limites do período anterior completo, semanal ou mensal.
 function gastos_intervalo_anterior(string $periodo): array {
     $hoje = new DateTimeImmutable('today');
     if ($periodo === 'semanal') {
@@ -41,6 +45,7 @@ function gastos_intervalo_anterior(string $periodo): array {
     ];
 }
 
+// Reúne a média de períodos anteriores, o total atual e as compras recentes do utilizador.
 function gastos_compras_resumo(PDO $pdo, int $idUtilizador, string $periodo): array {
     $agrupamento = $periodo === 'semanal'
         ? 'YEARWEEK(DataCriacao, 3)'
@@ -52,6 +57,7 @@ function gastos_compras_resumo(PDO $pdo, int $idUtilizador, string $periodo): ar
         ? 'YEARWEEK(DataCriacao, 3) = YEARWEEK(CURDATE(), 3)'
         : 'YEAR(DataCriacao) = YEAR(CURDATE()) AND MONTH(DataCriacao) = MONTH(CURDATE())';
 
+    // Calcula a média por semana ou mês, excluindo o período em curso.
     $stmt = $pdo->prepare(
         'SELECT COALESCE(AVG(periodos.Total), 0) AS Media, COUNT(*) AS TotalPeriodos
          FROM (
@@ -65,6 +71,7 @@ function gastos_compras_resumo(PDO $pdo, int $idUtilizador, string $periodo): ar
     $stmt->execute([$idUtilizador]);
     $comparacao = $stmt->fetch();
 
+    // Soma as compras entregues e pagas no período atual.
     $stmt = $pdo->prepare(
         'SELECT COALESCE(SUM(Total), 0)
          FROM encomenda
@@ -74,6 +81,7 @@ function gastos_compras_resumo(PDO $pdo, int $idUtilizador, string $periodo): ar
     $stmt->execute([$idUtilizador]);
     $totalPeriodoAtual = (float) $stmt->fetchColumn();
 
+    // Obtém os totais históricos e as cinco compras mais recentes para o resumo.
     $stmt = $pdo->prepare(
         'SELECT COALESCE(SUM(Total), 0) AS TotalGasto, COUNT(*) AS TotalCompras
          FROM encomenda
@@ -101,6 +109,7 @@ function gastos_compras_resumo(PDO $pdo, int $idUtilizador, string $periodo): ar
     ];
 }
 
+// Agrupa o histórico por semana ou mês dentro do intervalo solicitado.
 function gastos_compras_periodos(
     PDO $pdo,
     int $idUtilizador,
@@ -129,6 +138,7 @@ function gastos_compras_periodos(
     return $stmt->fetchAll();
 }
 
+// Devolve o detalhe das encomendas e respetivos artigos para consulta ou exportação.
 function gastos_compras_detalhe(
     PDO $pdo,
     int $idUtilizador,

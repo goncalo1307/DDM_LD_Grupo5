@@ -1,5 +1,5 @@
 <?php
-// ligacao.php - ligação à BD, sessão e helpers
+// Inicia a sessão e cria a ligação partilhada à base de dados.
 
 session_start();
 
@@ -23,12 +23,12 @@ try {
     exit('Erro ao ligar à base de dados.');
 }
 
-// Escapar texto para HTML
+// Centraliza o escape de texto para evitar que conteúdo dinâmico seja interpretado como HTML.
 function e(?string $texto): string {
     return htmlspecialchars($texto ?? '', ENT_QUOTES, 'UTF-8');
 }
 
-// CSRF
+// Cria e valida o token CSRF associado à sessão, usado nos formulários enviados por POST.
 function csrf_token(): string {
     if (empty($_SESSION['csrf'])) {
         $_SESSION['csrf'] = bin2hex(random_bytes(32));
@@ -41,6 +41,7 @@ function csrf_valido(): bool {
         && hash_equals($_SESSION['csrf'], $_POST['csrf']);
 }
 
+// Gera o campo oculto que transporta o token CSRF nos formulários.
 function csrf_input(): string {
     return '<input type="hidden" name="csrf" value="' . e(csrf_token()) . '">';
 }

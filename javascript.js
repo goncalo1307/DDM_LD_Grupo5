@@ -1,3 +1,4 @@
+// Conduzir o utilizador à pesquisa com uma transição breve e o termo introduzido.
 const searchForms = document.querySelectorAll(".search-to-page");
 let searchTransitionStarted = false;
 
@@ -25,6 +26,7 @@ searchForms.forEach(form => {
 });
 
 if (document.body.classList.contains("search-page-body")) {
+  // Colocar o cursor no campo visível sem deslocar a página.
   const searchSelector = window.matchMedia("(max-width: 700px)").matches
     ? ".mobile-search input[name='q']"
     : ".desktop-search input[name='q']";
@@ -35,6 +37,7 @@ if (document.body.classList.contains("search-page-body")) {
 const menuButton = document.getElementById("menuButton");
 const mobileNav = document.getElementById("mobileNav");
 
+// Abrir e fechar a navegação móvel, mantendo os atributos de acessibilidade atualizados.
 if (menuButton && mobileNav) {
   menuButton.addEventListener("click", () => {
     const isOpen = mobileNav.classList.toggle("open");
@@ -50,6 +53,7 @@ if (menuButton && mobileNav) {
   });
 }
 
+// Ajustar a quantidade dos formulários de produto aos limites indicados pelo servidor.
 document.querySelectorAll(".quantity-control").forEach(control => {
   const input = control.querySelector('input[name="quantidade"]');
   const decreaseButton = control.querySelector('[data-quantity-step="-1"]');
@@ -83,6 +87,7 @@ document.querySelectorAll(".quantity-control").forEach(control => {
 });
 
 const productMainImage = document.getElementById("productMainImage");
+// Trocar a imagem principal e assinalar qual miniatura está selecionada.
 if (productMainImage) {
   document.querySelectorAll(".product-gallery-thumb").forEach(button => {
     button.addEventListener("click", () => {
@@ -99,6 +104,7 @@ if (productMainImage) {
 
 const cardImageSelect = document.querySelector('select[name="imagem_card_atual"]');
 const cardImagePreview = document.getElementById("imagem-card-preview");
+// Atualizar a pré-visualização do cartão quando se escolhe outra imagem.
 if (cardImageSelect && cardImagePreview) {
   cardImageSelect.addEventListener("change", () => {
     const selectedImage = cardImageSelect.value;
@@ -110,6 +116,7 @@ if (cardImageSelect && cardImagePreview) {
 }
 
 const galleryUpload = document.querySelector('input[name="imagens_destaque[]"]');
+// Impedir a seleção de mais imagens de galeria do que as vagas disponíveis.
 if (galleryUpload) {
   const galleryForm = galleryUpload.form;
   const updateGalleryLimit = () => {

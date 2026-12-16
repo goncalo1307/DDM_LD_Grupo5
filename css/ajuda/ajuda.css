@@ -1,3 +1,4 @@
+/* Reutilizar o tema da loja e organizar as perguntas frequentes e os termos. */
 @import url("../shared/loja.css");
 
 main.help-main {
@@ -5,6 +6,7 @@ main.help-main {
   padding: 0;
 }
 
+/* Introdução à área de ajuda, com atalhos para as secções principais. */
 .help-hero {
   display: flex;
   min-height: 390px;
@@ -178,6 +180,7 @@ main.help-main {
   color: #18352b;
 }
 
+/* Navegação lateral e conteúdo expansível das perguntas frequentes. */
 .help-content {
   min-width: 0;
 }
@@ -285,6 +288,7 @@ main.help-main {
   text-underline-offset: 3px;
 }
 
+/* Separar e formatar os artigos dos termos e condições da loja. */
 .terms-section {
   padding-top: 72px;
   border-top: 1px solid rgba(24, 53, 43, .16);
@@ -349,6 +353,7 @@ main.help-main {
   font-size: 11px;
 }
 
+/* Ajustar o destaque e a navegação lateral a ecrãs médios. */
 @media (max-width: 900px) {
   .help-hero {
     min-height: 350px;
@@ -390,6 +395,7 @@ main.help-main {
   }
 }
 
+/* Colocar a ajuda numa única coluna em dispositivos móveis. */
 @media (max-width: 700px) {
   .help-hero {
     min-height: 0;

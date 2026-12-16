@@ -1,4 +1,5 @@
 <?php
+// Preparar os dados de navegação antes de apresentar a página institucional.
 require __DIR__ . '/conta/ligacao.php';
 require_once __DIR__ . '/conta/contexto_navegacao.php';
 
@@ -17,6 +18,7 @@ $contextoNavegacao = contexto_navegacao($pdo);
   <?php require __DIR__ . '/componentes/navbar.php'; ?>
 
   <main>
+    <!-- Apresentação da marca e ligação direta para a loja. -->
     <section class="about-hero">
       <div class="about-hero-inner">
         <div class="about-hero-copy">
@@ -48,6 +50,7 @@ $contextoNavegacao = contexto_navegacao($pdo);
       <div class="hero-bottom-line"><span>Da nossa seleção para a sua mesa</span><span aria-hidden="true">↓</span></div>
     </section>
 
+    <!-- Contexto sobre a loja, os seus valores e a forma como trabalha. -->
     <section class="about-intro" id="a-nossa-historia">
       <div class="section-label"><span>01</span> Quem somos</div>
       <div class="intro-content">
@@ -59,6 +62,7 @@ $contextoNavegacao = contexto_navegacao($pdo);
       </div>
     </section>
 
+    <!-- Valores que orientam a escolha e a apresentação dos produtos. -->
     <section class="about-values" id="valores">
       <div class="values-heading">
         <div>
@@ -89,6 +93,7 @@ $contextoNavegacao = contexto_navegacao($pdo);
       </div>
     </section>
 
+    <!-- Compromisso de serviço e ligação direta à pesquisa de produtos. -->
     <section class="about-promise" id="compromisso">
       <div class="promise-image">
         <img src="imagens/produtos/mercearia/arroz-massa-farinha/arroz/mercearia-arroz-1.jpg" alt="Um produto essencial da despensa">
@@ -103,6 +108,7 @@ $contextoNavegacao = contexto_navegacao($pdo);
       </div>
     </section>
 
+    <!-- Convite final para começar a comprar no Cantinho. -->
     <section class="about-cta">
       <span class="cta-spark cta-spark-one" aria-hidden="true">✳</span>
       <span class="cta-spark cta-spark-two" aria-hidden="true">✳</span>

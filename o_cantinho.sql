@@ -25,6 +25,7 @@ SET time_zone = "+00:00";
 
 --
 -- Estrutura da tabela `agendamentocompra`
+-- Guarda a frequência, a próxima data e o estado de cada compra recorrente.
 --
 
 CREATE TABLE `agendamentocompra` (
@@ -56,7 +57,7 @@ CREATE TABLE `agendamentocompra` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 --
--- Extraindo dados da tabela `agendamentocompra`
+-- Registos de demonstração dos agendamentos e das respetivas moradas.
 --
 
 INSERT INTO `agendamentocompra` (`IDAgendamento`, `IDUtilizador`, `IDListaCompra`, `IDMorada`, `Frequencia`, `DataProxima`, `DiaDoMes`, `NomeDestinatario`, `Telemovel`, `Morada`, `CodigoPostal`, `Localidade`, `ConcelhoRegiao`, `Distrito`, `Pais`, `NifFatura`, `MetodoPagamento`, `Estado`, `ComprasDesdeConfirmacao`, `NumeroUltimaEncomenda`, `UltimoResultado`, `DataUltimaExecucao`, `DataCriacao`, `DataAlterado`) VALUES
@@ -67,6 +68,7 @@ INSERT INTO `agendamentocompra` (`IDAgendamento`, `IDUtilizador`, `IDListaCompra
 
 --
 -- Estrutura da tabela `carrinho`
+-- Mantém um carrinho por utilizador e as datas da sua criação e atualização.
 --
 
 CREATE TABLE `carrinho` (
@@ -77,7 +79,7 @@ CREATE TABLE `carrinho` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 --
--- Extraindo dados da tabela `carrinho`
+-- Carrinhos de demonstração associados às contas existentes.
 --
 
 INSERT INTO `carrinho` (`IDCarrinho`, `IDUtilizador`, `DataCriacao`, `DataAlterado`) VALUES
@@ -89,6 +91,7 @@ INSERT INTO `carrinho` (`IDCarrinho`, `IDUtilizador`, `DataCriacao`, `DataAltera
 
 --
 -- Estrutura da tabela `categoria`
+-- Organiza o catálogo em categorias principais e subcategorias ativas.
 --
 
 CREATE TABLE `categoria` (
@@ -100,7 +103,7 @@ CREATE TABLE `categoria` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 --
--- Extraindo dados da tabela `categoria`
+-- Categorias iniciais usadas para classificar os produtos da loja.
 --
 
 INSERT INTO `categoria` (`IDCategoria`, `IDCategoriaPai`, `Nome`, `Slug`, `Ativo`) VALUES
@@ -123,6 +126,7 @@ INSERT INTO `categoria` (`IDCategoria`, `IDCategoriaPai`, `Nome`, `Slug`, `Ativo
 
 --
 -- Estrutura da tabela `encomenda`
+-- Regista o estado, os valores, a entrega e o pagamento de cada encomenda.
 --
 
 CREATE TABLE `encomenda` (
@@ -157,7 +161,7 @@ CREATE TABLE `encomenda` (
 ) ;
 
 --
--- Extraindo dados da tabela `encomenda`
+-- Encomendas de demonstração com os respetivos dados de entrega e pagamento.
 --
 
 INSERT INTO `encomenda` (`IDEncomenda`, `NumeroEncomenda`, `IDUtilizador`, `Estado`, `EntregaNome`, `EntregaTelemovel`, `EntregaMorada`, `EntregaCodigoPostal`, `EntregaLocalidade`, `EntregaConcelhoRegiao`, `EntregaDistrito`, `EntregaPais`, `NifFatura`, `Subtotal`, `CustoEnvio`, `Total`, `MetodoPagamento`, `EstadoPagamento`, `DataPagamento`, `NotasCliente`, `NotasInternas`, `DataEntregaPrevista`, `DataEntrega`, `DataCriacao`, `IDAlteradoPor`, `DataAlterado`, `IDAgendamento`, `NumeroCompraAgendada`) VALUES
@@ -174,6 +178,7 @@ INSERT INTO `encomenda` (`IDEncomenda`, `NumeroEncomenda`, `IDUtilizador`, `Esta
 
 --
 -- Estrutura da tabela `fornecedor`
+-- Guarda os contactos e as notas dos fornecedores associados ao catálogo.
 --
 
 CREATE TABLE `fornecedor` (
@@ -192,7 +197,7 @@ CREATE TABLE `fornecedor` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 --
--- Extraindo dados da tabela `fornecedor`
+-- Fornecedores de demonstração disponíveis para associação a produtos.
 --
 
 INSERT INTO `fornecedor` (`IDFornecedor`, `Nome`, `NIF`, `Email`, `Telefone`, `Endereco`, `CodigoPostal`, `Localidade`, `Pais`, `Notas`, `Ativo`, `DataCriacao`) VALUES
@@ -204,6 +209,7 @@ INSERT INTO `fornecedor` (`IDFornecedor`, `Nome`, `NIF`, `Email`, `Telefone`, `E
 
 --
 -- Estrutura da tabela `gastocompra`
+-- Regista despesas introduzidas pelo utilizador para consulta no perfil.
 --
 
 CREATE TABLE `gastocompra` (
@@ -215,7 +221,7 @@ CREATE TABLE `gastocompra` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 --
--- Extraindo dados da tabela `gastocompra`
+-- Despesas de exemplo usadas na área de controlo de gastos.
 --
 
 INSERT INTO `gastocompra` (`IDGastoCompra`, `IDUtilizador`, `ReferenciaCompra`, `ValorTotal`, `DataCompra`) VALUES
@@ -234,6 +240,7 @@ INSERT INTO `gastocompra` (`IDGastoCompra`, `IDUtilizador`, `ReferenciaCompra`, 
 
 --
 -- Estrutura da tabela `historicoestadoencomenda`
+-- Mantém o histórico de estados e as notas de cada alteração de encomenda.
 --
 
 CREATE TABLE `historicoestadoencomenda` (
@@ -247,7 +254,7 @@ CREATE TABLE `historicoestadoencomenda` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 --
--- Extraindo dados da tabela `historicoestadoencomenda`
+-- Alterações de exemplo para ilustrar o histórico administrativo.
 --
 
 INSERT INTO `historicoestadoencomenda` (`IDHistorico`, `IDEncomenda`, `EstadoAnterior`, `EstadoNovo`, `IDUtilizador`, `Nota`, `DataAlteracao`) VALUES
@@ -279,6 +286,7 @@ INSERT INTO `historicoestadoencomenda` (`IDHistorico`, `IDEncomenda`, `EstadoAnt
 
 --
 -- Estrutura da tabela `itemcarrinho`
+-- Liga os produtos ao carrinho e guarda a quantidade selecionada.
 --
 
 CREATE TABLE `itemcarrinho` (
@@ -290,7 +298,7 @@ CREATE TABLE `itemcarrinho` (
 ) ;
 
 --
--- Extraindo dados da tabela `itemcarrinho`
+-- Artigos associados aos carrinhos de demonstração.
 --
 
 INSERT INTO `itemcarrinho` (`IDItemCarrinho`, `IDCarrinho`, `IDProduto`, `Quantidade`, `DataAdicionado`) VALUES
@@ -300,6 +308,7 @@ INSERT INTO `itemcarrinho` (`IDItemCarrinho`, `IDCarrinho`, `IDProduto`, `Quanti
 
 --
 -- Estrutura da tabela `itemencomenda`
+-- Guarda os artigos e os preços aplicados no momento da encomenda.
 --
 
 CREATE TABLE `itemencomenda` (
@@ -314,7 +323,7 @@ CREATE TABLE `itemencomenda` (
 ) ;
 
 --
--- Extraindo dados da tabela `itemencomenda`
+-- Linhas de encomenda de demonstração, com quantidades e valores registados.
 --
 
 INSERT INTO `itemencomenda` (`IDItemEncomenda`, `IDEncomenda`, `IDProduto`, `SKU`, `NomeProduto`, `Quantidade`, `PrecoUnitario`, `TaxaIVA`) VALUES
@@ -338,6 +347,7 @@ INSERT INTO `itemencomenda` (`IDItemEncomenda`, `IDEncomenda`, `IDProduto`, `SKU
 
 --
 -- Estrutura da tabela `itemlistacompra`
+-- Liga cada produto e quantidade às listas de compras dos utilizadores.
 --
 
 CREATE TABLE `itemlistacompra` (
@@ -348,7 +358,7 @@ CREATE TABLE `itemlistacompra` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 --
--- Extraindo dados da tabela `itemlistacompra`
+-- Artigos de exemplo guardados nas listas de compras.
 --
 
 INSERT INTO `itemlistacompra` (`IDItemListaCompra`, `IDListaCompra`, `IDProduto`, `Quantidade`) VALUES
@@ -367,6 +377,7 @@ INSERT INTO `itemlistacompra` (`IDItemListaCompra`, `IDListaCompra`, `IDProduto`
 
 --
 -- Estrutura da tabela `listacompra`
+-- Identifica as listas pessoais e regista quando foram alteradas.
 --
 
 CREATE TABLE `listacompra` (
@@ -378,7 +389,7 @@ CREATE TABLE `listacompra` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 --
--- Extraindo dados da tabela `listacompra`
+-- Listas de demonstração pertencentes aos utilizadores existentes.
 --
 
 INSERT INTO `listacompra` (`IDListaCompra`, `IDUtilizador`, `Nome`, `DataCriacao`, `DataAlterado`) VALUES
@@ -389,6 +400,7 @@ INSERT INTO `listacompra` (`IDListaCompra`, `IDUtilizador`, `Nome`, `DataCriacao
 
 --
 -- Estrutura da tabela `morada`
+-- Guarda moradas de entrega e a indicação da morada predefinida de cada conta.
 --
 
 CREATE TABLE `morada` (
@@ -411,7 +423,7 @@ CREATE TABLE `morada` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 --
--- Extraindo dados da tabela `morada`
+-- Moradas de exemplo usadas pelas encomendas e pelos agendamentos.
 --
 
 INSERT INTO `morada` (`IDMorada`, `IDUtilizador`, `Designacao`, `NomeDestinatario`, `Telemovel`, `Pais`, `Distrito`, `ConcelhoRegiao`, `Rua`, `NumeroPorta`, `NumeroLote`, `CodigoPostal`, `Localidade`, `Predefinida`, `DataCriacao`, `DataAlterado`) VALUES
@@ -423,6 +435,7 @@ INSERT INTO `morada` (`IDMorada`, `IDUtilizador`, `Designacao`, `NomeDestinatari
 
 --
 -- Estrutura da tabela `movimentostock`
+-- Regista entradas e saídas de stock, incluindo a origem de cada movimento.
 --
 
 CREATE TABLE `movimentostock` (
@@ -438,7 +451,7 @@ CREATE TABLE `movimentostock` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 --
--- Extraindo dados da tabela `movimentostock`
+-- Movimentos de stock de demonstração associados a produtos e encomendas.
 --
 
 INSERT INTO `movimentostock` (`IDMovimento`, `IDProduto`, `Tipo`, `Quantidade`, `StockApos`, `IDEncomenda`, `IDUtilizador`, `Nota`, `DataMovimento`) VALUES
@@ -462,6 +475,7 @@ INSERT INTO `movimentostock` (`IDMovimento`, `IDProduto`, `Tipo`, `Quantidade`, 
 
 --
 -- Estrutura da tabela `produto`
+-- Contém os dados comerciais, o preço, o stock e a visibilidade dos produtos.
 --
 
 CREATE TABLE `produto` (
@@ -489,7 +503,7 @@ CREATE TABLE `produto` (
 ) ;
 
 --
--- Extraindo dados da tabela `produto`
+-- Produtos iniciais que compõem o catálogo da loja.
 --
 
 INSERT INTO `produto` (`IDProduto`, `SKU`, `Nome`, `Descricao`, `Marca`, `IDCategoria`, `IDFornecedor`, `Preco`, `PrecoPromocional`, `TaxaIVA`, `Unidade`, `StockQuantidade`, `StockMinimo`, `Alergenios`, `Imagem`, `Destaque`, `Ativo`, `IDCriadoPor`, `DataCriacao`, `IDAlteradoPor`, `DataAlterado`) VALUES
@@ -517,6 +531,7 @@ INSERT INTO `produto` (`IDProduto`, `SKU`, `Nome`, `Descricao`, `Marca`, `IDCate
 
 --
 -- Estrutura da tabela `produtoimagem`
+-- Guarda as imagens adicionais de cada produto e a ordem da galeria.
 --
 
 CREATE TABLE `produtoimagem` (
@@ -527,7 +542,7 @@ CREATE TABLE `produtoimagem` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 --
--- Extraindo dados da tabela `produtoimagem`
+-- Imagens de exemplo apresentadas nas galerias dos produtos.
 --
 
 INSERT INTO `produtoimagem` (`IDProdutoImagem`, `IDProduto`, `Caminho`, `Ordem`) VALUES
@@ -563,6 +578,7 @@ INSERT INTO `produtoimagem` (`IDProdutoImagem`, `IDProduto`, `Caminho`, `Ordem`)
 
 --
 -- Estrutura da tabela `tokenutilizador`
+-- Armazena tokens de utilização única associados a operações de conta.
 --
 
 CREATE TABLE `tokenutilizador` (
@@ -579,6 +595,7 @@ CREATE TABLE `tokenutilizador` (
 
 --
 -- Estrutura da tabela `utilizador`
+-- Guarda as contas, credenciais e permissões de acesso à aplicação.
 --
 
 CREATE TABLE `utilizador` (
@@ -600,7 +617,7 @@ CREATE TABLE `utilizador` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 --
--- Extraindo dados da tabela `utilizador`
+-- Contas de demonstração para os diferentes perfis da aplicação.
 --
 
 INSERT INTO `utilizador` (`IDUtilizador`, `Nome`, `Username`, `Email`, `PasswordHash`, `Tipo`, `Telemovel`, `NIF`, `DataNascimento`, `EmailVerificado`, `Ativo`, `UltimoLogin`, `DataCriacao`, `DataAlterado`) VALUES
@@ -613,7 +630,7 @@ INSERT INTO `utilizador` (`IDUtilizador`, `Nome`, `Username`, `Email`, `Password
 -- --------------------------------------------------------
 
 --
--- Estrutura stand-in para vista `vw_carrinho_detalhe`
+-- Estrutura temporária criada pelo exportador antes de repor a vista real do carrinho.
 -- (Veja abaixo para a view atual)
 --
 CREATE TABLE `vw_carrinho_detalhe` (
@@ -634,7 +651,7 @@ CREATE TABLE `vw_carrinho_detalhe` (
 -- --------------------------------------------------------
 
 --
--- Estrutura stand-in para vista `vw_encomenda_admin`
+-- Estrutura temporária criada pelo exportador antes de repor a vista de administração.
 -- (Veja abaixo para a view atual)
 --
 CREATE TABLE `vw_encomenda_admin` (
@@ -659,7 +676,7 @@ CREATE TABLE `vw_encomenda_admin` (
 -- --------------------------------------------------------
 
 --
--- Estrutura stand-in para vista `vw_produto_loja`
+-- Estrutura temporária criada pelo exportador antes de repor a vista pública de produtos.
 -- (Veja abaixo para a view atual)
 --
 CREATE TABLE `vw_produto_loja` (
@@ -685,7 +702,7 @@ CREATE TABLE `vw_produto_loja` (
 -- --------------------------------------------------------
 
 --
--- Estrutura stand-in para vista `vw_produto_stock_baixo`
+-- Estrutura temporária criada pelo exportador antes de repor a vista de stock baixo.
 -- (Veja abaixo para a view atual)
 --
 CREATE TABLE `vw_produto_stock_baixo` (
@@ -701,7 +718,7 @@ CREATE TABLE `vw_produto_stock_baixo` (
 -- --------------------------------------------------------
 
 --
--- Estrutura para vista `vw_carrinho_detalhe`
+-- Vista que calcula o preço unitário e o total de cada linha do carrinho.
 --
 DROP TABLE IF EXISTS `vw_carrinho_detalhe`;
 
@@ -710,7 +727,7 @@ CREATE ALGORITHM=UNDEFINED DEFINER=`root`@`localhost` SQL SECURITY DEFINER VIEW 
 -- --------------------------------------------------------
 
 --
--- Estrutura para vista `vw_encomenda_admin`
+-- Vista que reúne encomendas e dados de cliente usados pela administração.
 --
 DROP TABLE IF EXISTS `vw_encomenda_admin`;
 
@@ -719,7 +736,7 @@ CREATE ALGORITHM=UNDEFINED DEFINER=`root`@`localhost` SQL SECURITY DEFINER VIEW 
 -- --------------------------------------------------------
 
 --
--- Estrutura para vista `vw_produto_loja`
+-- Vista com os produtos ativos, o preço final e a disponibilidade em stock.
 --
 DROP TABLE IF EXISTS `vw_produto_loja`;
 
@@ -728,14 +745,14 @@ CREATE ALGORITHM=UNDEFINED DEFINER=`root`@`localhost` SQL SECURITY DEFINER VIEW 
 -- --------------------------------------------------------
 
 --
--- Estrutura para vista `vw_produto_stock_baixo`
+-- Vista que identifica produtos ativos cujo stock atingiu o mínimo definido.
 --
 DROP TABLE IF EXISTS `vw_produto_stock_baixo`;
 
 CREATE ALGORITHM=UNDEFINED DEFINER=`root`@`localhost` SQL SECURITY DEFINER VIEW `vw_produto_stock_baixo`  AS SELECT `p`.`IDProduto` AS `IDProduto`, `p`.`SKU` AS `SKU`, `p`.`Nome` AS `Nome`, `c`.`Nome` AS `Categoria`, `f`.`Nome` AS `Fornecedor`, `p`.`StockQuantidade` AS `StockQuantidade`, `p`.`StockMinimo` AS `StockMinimo` FROM ((`produto` `p` join `categoria` `c` on(`c`.`IDCategoria` = `p`.`IDCategoria`)) left join `fornecedor` `f` on(`f`.`IDFornecedor` = `p`.`IDFornecedor`)) WHERE `p`.`Ativo` = 1 AND `p`.`StockQuantidade` <= `p`.`StockMinimo` ;
 
 --
--- Índices para tabelas despejadas
+-- Índices para acelerar pesquisas, garantir valores únicos e apoiar as relações.
 --
 
 --
@@ -883,7 +900,7 @@ ALTER TABLE `utilizador`
   ADD KEY `ix_utilizador_tipo` (`Tipo`);
 
 --
--- AUTO_INCREMENT de tabelas despejadas
+-- Definir os próximos identificadores automáticos após importar os registos.
 --
 
 --
@@ -989,7 +1006,7 @@ ALTER TABLE `utilizador`
   MODIFY `IDUtilizador` int(10) UNSIGNED NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=6;
 
 --
--- Restrições para despejos de tabelas
+-- Restrições que preservam as ligações e a integridade entre os registos.
 --
 
 --

@@ -1,5 +1,6 @@
 <?php
 
+// Criar a tabela auxiliar uma única vez para guardar imagens adicionais dos produtos.
 function produto_galeria_preparar(PDO $pdo): void {
     static $preparada = false;
     if ($preparada) {
@@ -18,6 +19,7 @@ function produto_galeria_preparar(PDO $pdo): void {
     $preparada = true;
 }
 
+// Devolver a galeria de um produto na ordem definida no painel.
 function produto_galeria_listar(PDO $pdo, int $idProduto): array {
     produto_galeria_preparar($pdo);
     $stmt = $pdo->prepare(
@@ -30,6 +32,7 @@ function produto_galeria_listar(PDO $pdo, int $idProduto): array {
     return $stmt->fetchAll();
 }
 
+// Escolher as imagens do catálogo a partir do nome, procurando na pasta correspondente.
 function produto_imagens(string $nome): array {
     $nomeNormalizado = iconv('UTF-8', 'ASCII//TRANSLIT//IGNORE', $nome);
     $nomeNormalizado = strtolower(preg_replace('/[^a-zA-Z0-9]+/', ' ', $nomeNormalizado ?: $nome));
@@ -56,6 +59,7 @@ function produto_imagens(string $nome): array {
 
     $pastaGrupo = '';
     $termoGrupo = '';
+    // A ordem dos termos permite escolher primeiro os nomes mais específicos.
     foreach ($grupos as $termo => $pasta) {
         if (strpos($nomeNormalizado, $termo) !== false) {
             $pastaGrupo = $pasta;
@@ -75,6 +79,7 @@ function produto_imagens(string $nome): array {
     }
 
     if ($termoGrupo === 'cebola' || $termoGrupo === 'tomate') {
+        // Estas imagens partilham a pasta, por isso filtramos pelo prefixo do ficheiro.
         $prefixo = $termoGrupo === 'cebola' ? 'legumes-cebola-' : 'legumes-tomate-';
         $ficheiros = array_values(array_filter($ficheiros, static function (string $ficheiro) use ($prefixo): bool {
             return strpos(basename($ficheiro), $prefixo) === 0;
@@ -88,6 +93,7 @@ function produto_imagens(string $nome): array {
     sort($ficheiros, SORT_NATURAL | SORT_FLAG_CASE);
     $imagemCatalogo = '';
     $imagensEncontradas = [];
+    // Preferir o ficheiro marcado para o catálogo e manter as restantes imagens na galeria.
     foreach ($ficheiros as $ficheiro) {
         $caminhoRelativo = substr($ficheiro, strlen(__DIR__) + 1);
         $url = implode('/', array_map('rawurlencode', explode(DIRECTORY_SEPARATOR, $caminhoRelativo)));

@@ -1,6 +1,8 @@
 <?php
+// Carrega a sessão, a ligação à base de dados e as funções comuns aos formulários.
 require __DIR__ . '/ligacao.php';
 
+// Se a sessão atual já pertence a um funcionário ativo, abre diretamente a área de gestão.
 if (!empty($_SESSION['utilizador_id'])) {
     $stmt = $pdo->prepare('SELECT Tipo, Ativo FROM Utilizador WHERE IDUtilizador = ? LIMIT 1');
     $stmt->execute([(int) $_SESSION['utilizador_id']]);
@@ -14,6 +16,7 @@ if (!empty($_SESSION['utilizador_id'])) {
 $erro = '';
 $email = '';
 
+// Valida as credenciais e só permite a entrada a contas ativas do tipo funcionário.
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $email = mb_strtolower(trim($_POST['email'] ?? ''));
     $password = $_POST['password'] ?? '';
@@ -39,6 +42,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         } elseif ($utilizador['Tipo'] !== 'funcionario') {
             $erro = 'Esta área é exclusiva para contas de funcionário.';
         } else {
+            // Renova a sessão e guarda a identidade do funcionário autenticado.
             session_regenerate_id(true);
             $_SESSION['utilizador_id'] = (int) $utilizador['IDUtilizador'];
             $_SESSION['utilizador_nome'] = $utilizador['Nome'];
@@ -68,6 +72,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   <link rel="stylesheet" href="../css/funcionario/funcionario.css">
 </head>
 <body>
+  <!-- Cabeçalho da área reservada a funcionários, com ligação de regresso à loja. -->
   <header class="account-header">
     <a class="brand" href="../index.php" aria-label="Cantinho - página inicial">
       <span class="brand-mark" aria-hidden="true">
@@ -78,6 +83,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     <a class="back-link" href="../index.php">Voltar à loja</a>
   </header>
 
+  <!-- Apresenta as instruções de acesso e a entrada específica para funcionários. -->
   <main class="account-main">
     <div class="intro">
       <p class="eyebrow">Área de equipa</p>
@@ -85,6 +91,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
       <p>Entre para consultar encomendas e atualizar entrega e pagamento.</p>
     </div>
 
+    <!-- O formulário pede as credenciais e apresenta mensagens de validação quando necessário. -->
     <section class="account-card">
       <h2>Iniciar sessão</h2>
       <?php if ($erro !== ''): ?>

@@ -1,4 +1,5 @@
 <?php
+// Preparar a ligação à base de dados e os dados de conta usados pela navegação.
 require __DIR__ . '/conta/ligacao.php';
 require_once __DIR__ . '/conta/contexto_navegacao.php';
 
@@ -16,6 +17,7 @@ $contextoNavegacao = contexto_navegacao($pdo);
 <body>
   <?php require __DIR__ . '/componentes/navbar.php'; ?>
 
+  <!-- Apresentar atalhos, perguntas frequentes e as condições da loja. -->
   <main class="help-main">
     <section class="help-hero">
       <div class="help-hero-copy">
@@ -48,6 +50,7 @@ $contextoNavegacao = contexto_navegacao($pdo);
       </aside>
 
       <div class="help-content">
+        <!-- Respostas organizadas por temas para facilitar a consulta. -->
         <section class="faq-section" id="faqs">
           <div class="help-section-heading">
             <span class="help-section-kicker">Ajuda rápida</span>
@@ -112,6 +115,7 @@ $contextoNavegacao = contexto_navegacao($pdo);
           </div>
         </section>
 
+        <!-- Condições de utilização, encomenda, entrega e direitos do consumidor. -->
         <section class="terms-section" id="termos">
           <div class="help-section-heading">
             <span class="help-section-kicker">Informação da loja</span>

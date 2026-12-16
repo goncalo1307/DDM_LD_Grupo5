@@ -1,7 +1,8 @@
 <?php
+// Carrega a sessão, a ligação à base de dados e as funções comuns aos formulários.
 require __DIR__ . '/ligacao.php';
 
-// Já está autenticado
+// Redireciona quem já tem sessão iniciada para a área adequada ao seu tipo de conta.
 if (!empty($_SESSION['utilizador_id'])) {
     $stmt = $pdo->prepare('SELECT Tipo FROM Utilizador WHERE IDUtilizador = ? AND Ativo = 1');
     $stmt->execute([(int) $_SESSION['utilizador_id']]);
@@ -14,6 +15,7 @@ $erro  = '';
 $email = '';
 $irParaCarrinho = ($_GET['motivo'] ?? '') === 'carrinho';
 
+// Valida as credenciais submetidas e inicia a sessão apenas para contas ativas de cliente.
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $email    = mb_strtolower(trim($_POST['email'] ?? ''));
     $password = $_POST['password'] ?? '';
@@ -31,7 +33,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $stmt->execute([$email]);
         $u = $stmt->fetch();
 
-        // Mensagem genérica de propósito (não revela se o email existe)
+        // Usa uma mensagem genérica para não revelar se o endereço de email está registado.
         if (!$u || !password_verify($password, $u['PasswordHash'])) {
             $erro = 'Email ou palavra-passe incorretos.';
         } elseif (!(int) $u['Ativo']) {
@@ -39,6 +41,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         } elseif ($u['Tipo'] === 'funcionario') {
             $erro = 'Esta é uma conta exclusiva de funcionário. Entre pelo acesso de funcionário.';
         } else {
+            // Renova o identificador da sessão antes de guardar os dados da conta autenticada.
             session_regenerate_id(true);
 
             $_SESSION['utilizador_id']       = (int) $u['IDUtilizador'];
@@ -46,7 +49,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $_SESSION['utilizador_username'] = $u['Username'];
             $_SESSION['utilizador_tipo']     = $u['Tipo']; // 'cliente' | 'admin' | 'funcionario'
 
-            // Atualiza hash se o algoritmo por defeito mudar no futuro
+            // Atualiza o hash se o algoritmo predefinido tiver sido alterado entretanto.
             if (password_needs_rehash($u['PasswordHash'], PASSWORD_DEFAULT)) {
                 $novo = password_hash($password, PASSWORD_DEFAULT);
                 $pdo->prepare('UPDATE Utilizador SET PasswordHash = ? WHERE IDUtilizador = ?')
@@ -71,6 +74,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   <link rel="stylesheet" href="../css/conta/conta.css">
 </head>
 <body>
+  <!-- Cabeçalho comum da área de conta, com acesso à loja e ao início. -->
   <header class="account-header">
     <a class="brand" href="../index.php" aria-label="Cantinho - página inicial">
       <span class="brand-mark" aria-hidden="true">
@@ -81,6 +85,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     <a class="back-link" href="../index.php">Voltar à loja</a>
   </header>
 
+  <!-- Apresenta a área de autenticação e os avisos associados ao fluxo de entrada. -->
   <main class="account-main">
     <div class="intro">
       <p class="eyebrow">A sua conta Cantinho</p>
@@ -88,6 +93,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
       <p>Inicie sessão para continuar.</p>
     </div>
 
+    <!-- O formulário envia as credenciais e conserva o destino para o carrinho, quando aplicável. -->
     <section class="account-card" id="iniciar-sessao">
       <h2>Iniciar sessão</h2>
       <p>Introduza os seus dados de acesso.</p>

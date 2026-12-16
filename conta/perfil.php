@@ -5,7 +5,7 @@ require __DIR__ . '/listas_compras.php';
 require __DIR__ . '/agendamento_compras.php';
 $indicativosTelefone = require __DIR__ . '/indicativos.php';
 
-// Só para quem tem sessão iniciada
+// Restringe a página a utilizadores com uma sessão autenticada.
 if (empty($_SESSION['utilizador_id'])) {
     header('Location: conta.php');
     exit;
@@ -14,7 +14,7 @@ if (empty($_SESSION['utilizador_id'])) {
 gastos_limite_preparar($pdo);
 $id = (int) $_SESSION['utilizador_id'];
 
-// Carrega o utilizador (se a conta foi desativada/apagada, termina sessão)
+// Carrega os dados da conta e termina a sessão se o utilizador já não estiver ativo.
 $stmt = $pdo->prepare('SELECT * FROM Utilizador WHERE IDUtilizador = ? AND Ativo = 1');
 $stmt->execute([$id]);
 $u = $stmt->fetch();
@@ -28,6 +28,7 @@ if ($u['Tipo'] === 'funcionario') {
 }
 
 agendamentos_compras_preparar($pdo);
+// Reúne alertas e estados das compras agendadas apresentados no perfil.
 $stmt = $pdo->prepare(
     'SELECT COUNT(*)
      FROM AgendamentoCompra
@@ -66,6 +67,7 @@ $stmt = $pdo->prepare(
 $stmt->execute([$id]);
 $agendamentosUtilizador = $stmt->fetchAll();
 $agendamentosEmCurso = 0;
+// Conta apenas os agendamentos que ainda não foram cancelados.
 foreach ($agendamentosUtilizador as $agendamentoUtilizador) {
     if ($agendamentoUtilizador['Estado'] !== 'cancelado') {
         $agendamentosEmCurso++;
@@ -73,6 +75,7 @@ foreach ($agendamentosUtilizador as $agendamentoUtilizador) {
 }
 
 $periodoGastos = isset($_GET['periodo']) && $_GET['periodo'] === 'semanal' ? 'semanal' : 'mensal';
+// Quando pedido, envia um CSV com o resumo e as linhas das compras do período anterior.
 if (isset($_GET['exportar_gastos']) && $_GET['exportar_gastos'] === '1') {
     $intervaloExportacao = gastos_intervalo_anterior($periodoGastos);
     $periodosGastos = gastos_compras_periodos(
@@ -123,6 +126,7 @@ if (isset($_GET['exportar_gastos']) && $_GET['exportar_gastos'] === '1') {
         'IVA (%)',
         'Total da linha (€)',
     ], ';', '"', '\\');
+    // Escreve primeiro os totais por período e depois o detalhe de cada artigo.
     foreach ($periodosGastos as $periodoGasto) {
         $linhaResumo = [
             'Resumo',
@@ -166,9 +170,10 @@ if (isset($_GET['exportar_gastos']) && $_GET['exportar_gastos'] === '1') {
 }
 $resumoGastos = gastos_compras_resumo($pdo, $id, $periodoGastos);
 
+// Prepara erros e valores iniciais para os formulários do perfil.
 $erros = ['dados' => [], 'password' => [], 'morada' => []];
 
-// Valores dos formulários (por defeito, os da BD)
+// Preenche os formulários com os dados guardados, prontos a serem substituídos após validação.
 $v = [
     'nome'           => $u['Nome'],
     'username'       => $u['Username'],
@@ -201,6 +206,7 @@ $limiteCompraForm = $u['LimiteCompra'] === null ? '' : (string) $u['LimiteCompra
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $acao = $_POST['acao'] ?? '';
 
+    // Verifica o token antes de executar qualquer alteração à conta.
     if (!csrf_valido()) {
         if ($acao === 'limite_compra') {
             $erroLimiteCompra = 'Pedido inválido. Atualize a página e tente novamente.';
@@ -210,6 +216,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $acao = '';
     }
 
+    // Guarda ou desativa o limite de despesa por encomenda.
     if ($acao === 'limite_compra') {
         $limiteSubmetido = isset($_POST['limite_compra']) && is_string($_POST['limite_compra'])
             ? trim($_POST['limite_compra'])
@@ -229,7 +236,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
     }
 
-    /* ---------- Editar dados pessoais ---------- */
+    /* ---------- Atualizar dados pessoais ---------- */
     if ($acao === 'dados') {
         $v['nome']           = trim($_POST['nome'] ?? '');
         $v['username']       = trim($_POST['username'] ?? '');
@@ -249,7 +256,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if (!$d || $d->format('Y-m-d') !== $v['dataNascimento'] || $d > new DateTime('today')) $e[] = 'Data de nascimento inválida.';
         }
 
-        // Username / email já usados por OUTRO utilizador?
+        // Confirma que o nome de utilizador e o email não pertencem a outra conta.
         if (!$e) {
             $stmt = $pdo->prepare('SELECT Username, Email FROM Utilizador WHERE (Username = ? OR Email = ?) AND IDUtilizador <> ?');
             $stmt->execute([$v['username'], $v['email'], $id]);
@@ -260,8 +267,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $e = array_values(array_unique($e));
         }
 
+        // Atualiza a conta e a sessão apenas depois de todas as validações passarem.
         if (!$e) {
-            // Se mudou o email, deixa de estar verificado
+            // Se o email mudar, a verificação deixa de ser válida.
             $emailVerificado = strcasecmp($v['email'], $u['Email']) === 0 ? (int) $u['EmailVerificado'] : 0;
 
             try {
@@ -290,7 +298,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         unset($e);
     }
 
-    /* ---------- Alterar password ---------- */
+    /* ---------- Alterar palavra-passe ---------- */
     if ($acao === 'password') {
         $atual    = $_POST['password_atual'] ?? '';
         $nova     = $_POST['password_nova'] ?? '';
@@ -335,7 +343,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             : '';
         $telefoneMorada = null;
 
-        // [chave, etiqueta, tamanho máximo, obrigatório]
+        // Regras comuns dos campos: chave, etiqueta, tamanho máximo e obrigatoriedade.
         $regras = [
             ['designacao',   'Designação',            50,  true],
             ['destinatario', 'Nome do destinatário',  100, true],
@@ -371,6 +379,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
         }
 
+        // Cria a morada numa transação e garante uma única morada predefinida.
         if (!$e) {
             try {
                 $pdo->beginTransaction();
@@ -408,7 +417,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         unset($e);
     }
 
-    /* ---------- Morada predefinida ---------- */
+    /* ---------- Definir morada predefinida ---------- */
     if ($acao === 'morada_default') {
         $idMorada = (int) ($_POST['id_morada'] ?? 0);
         $pdo->prepare('UPDATE Morada SET Predefinida = (IDMorada = ?) WHERE IDUtilizador = ?')
@@ -428,7 +437,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if ($linha) {
             $pdo->prepare('DELETE FROM Morada WHERE IDMorada = ? AND IDUtilizador = ?')->execute([$idMorada, $id]);
             if ((int) $linha['Predefinida'] === 1) {
-                // Passa a mais recente a predefinida
+                // Define a morada mais recente como predefinida.
                 $pdo->prepare('UPDATE Morada SET Predefinida = 1 WHERE IDUtilizador = ? ORDER BY IDMorada DESC LIMIT 1')
                     ->execute([$id]);
             }
@@ -438,7 +447,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
-// Moradas do utilizador
+// Carrega moradas e encomendas, aplicando paginação ao histórico de compras.
 $stmt = $pdo->prepare('SELECT * FROM Morada WHERE IDUtilizador = ? ORDER BY Predefinida DESC, IDMorada DESC');
 $stmt->execute([$id]);
 $moradas = $stmt->fetchAll();
@@ -449,6 +458,7 @@ $stmt = $pdo->prepare(
 $stmt->execute([$id]);
 $totalEncomendasUtilizador = (int) $stmt->fetchColumn();
 $encomendasPorPagina = 3;
+// Limita a página solicitada ao intervalo disponível e calcula o deslocamento da consulta.
 $totalPaginasEncomendas = max(1, (int) ceil($totalEncomendasUtilizador / $encomendasPorPagina));
 $paginaEncomendas = isset($_GET['pagina_encomendas']) && is_string($_GET['pagina_encomendas'])
     && ctype_digit($_GET['pagina_encomendas'])
@@ -486,6 +496,7 @@ $desde = $u['DataCriacao'] ? date('d/m/Y', strtotime($u['DataCriacao'])) : '';
   <link rel="stylesheet" href="../css/perfil/perfil.css?v=20261104230500">
 </head>
 <body>
+  <!-- Cabeçalho comum do perfil, com acesso à página inicial da loja. -->
   <header class="account-header">
     <a class="brand" href="../index.php" aria-label="Cantinho - página inicial">
       <span class="brand-mark" aria-hidden="true">
@@ -496,6 +507,7 @@ $desde = $u['DataCriacao'] ? date('d/m/Y', strtotime($u['DataCriacao'])) : '';
     <a class="back-link" href="../index.php">Voltar à loja</a>
   </header>
 
+  <!-- Reúne o resumo da conta, compras, gastos, dados pessoais e moradas. -->
   <main class="account-main perfil-main">
     <div class="intro perfil-top">
       <div>
@@ -550,6 +562,7 @@ $desde = $u['DataCriacao'] ? date('d/m/Y', strtotime($u['DataCriacao'])) : '';
           'mensal' => 'Mensal',
       ];
     ?>
+    <!-- Resume o estado das compras recorrentes e encaminha para a sua gestão. -->
     <section class="account-card" id="compras-agendadas">
       <h2>As minhas compras agendadas</h2>
       <?php if ($agendamentosEmCurso > 0): ?>
@@ -596,6 +609,7 @@ $desde = $u['DataCriacao'] ? date('d/m/Y', strtotime($u['DataCriacao'])) : '';
       <div class="alert alert-aviso">O seu email ainda não está verificado.</div>
     <?php endif; ?>
 
+    <!-- Mostra o histórico de encomendas e permite navegar entre páginas. -->
     <section class="account-card" id="encomendas">
       <h2>As minhas encomendas</h2>
       <p>Acompanhe o estado da entrega e do pagamento das suas encomendas.</p>
@@ -666,11 +680,12 @@ $desde = $u['DataCriacao'] ? date('d/m/Y', strtotime($u['DataCriacao'])) : '';
       <?php endif; ?>
     </section>
 
-    <!-- ===== Gastos ===== -->
+    <!-- ===== Resumo, comparação e exportação dos gastos ===== -->
     <section class="account-card" id="gastos">
       <h2>Os meus gastos</h2>
       <p>Compare os gastos deste período com a média dos períodos anteriores, considerando compras pagas e entregues.</p>
 
+      <!-- Permite definir um limite e escolher a janela temporal do resumo. -->
       <form class="gastos-limite" method="post" action="perfil.php#gastos">
         <?= csrf_input() ?>
         <input type="hidden" name="acao" value="limite_compra">
@@ -744,6 +759,7 @@ $desde = $u['DataCriacao'] ? date('d/m/Y', strtotime($u['DataCriacao'])) : '';
       <?php endif; ?>
     </section>
 
+    <!-- Formulário de atualização dos dados de identificação e contacto. -->
     <section class="account-card" id="dados">
       <h2>Dados pessoais</h2>
       <p>Atualize as suas informações.</p>
@@ -780,7 +796,7 @@ $desde = $u['DataCriacao'] ? date('d/m/Y', strtotime($u['DataCriacao'])) : '';
       </form>
     </section>
 
-    <!-- ===== Password ===== -->
+    <!-- ===== Alteração da palavra-passe ===== -->
     <section class="account-card" id="password">
       <h2>Alterar password</h2>
       <p>Por segurança, confirme a password atual.</p>
@@ -808,7 +824,7 @@ $desde = $u['DataCriacao'] ? date('d/m/Y', strtotime($u['DataCriacao'])) : '';
       </form>
     </section>
 
-    <!-- ===== Moradas ===== -->
+    <!-- ===== Consulta e gestão de moradas ===== -->
     <section class="account-card" id="moradas">
       <h2>As minhas moradas</h2>
       <p>Moradas de entrega guardadas para as suas compras.</p>
@@ -849,6 +865,7 @@ $desde = $u['DataCriacao'] ? date('d/m/Y', strtotime($u['DataCriacao'])) : '';
         </div>
       <?php endforeach; ?>
 
+      <!-- Formulário expansível para guardar uma nova morada de entrega. -->
       <details class="nova-morada" <?= $erros['morada'] ? 'open' : '' ?>>
         <summary>+ Adicionar nova morada</summary>
 
@@ -933,6 +950,7 @@ $desde = $u['DataCriacao'] ? date('d/m/Y', strtotime($u['DataCriacao'])) : '';
     </section>
   </main>
   <script>
+    // Formata telemóvel e código postal e associa o indicativo ao país introduzido.
     (() => {
       const countryCode = document.getElementById('m-indicativo');
       const phone = document.getElementById('m-tel');
@@ -940,7 +958,9 @@ $desde = $u['DataCriacao'] ? date('d/m/Y', strtotime($u['DataCriacao'])) : '';
       const postalCode = document.getElementById('m-cp');
       if (!countryCode || !phone || !country || !postalCode) return;
 
+      // Normaliza o nome do país para comparar acentos e designações alternativas.
       const normalizeCountry = (value) => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase();
+      // Agrupa os algarismos do telefone e aplica o limite definido para o indicativo escolhido.
       const getFormattedPhone = () => {
         const selected = countryCode.selectedOptions[0];
         const groups = selected.dataset.grupos.split(',').map(Number);
@@ -978,6 +998,7 @@ $desde = $u['DataCriacao'] ? date('d/m/Y', strtotime($u['DataCriacao'])) : '';
         phone.setSelectionRange(nextCursor, nextCursor);
       };
 
+      // Mantém o formato 0000-000 e a posição do cursor durante a edição do código postal.
       const formatPostalCode = () => {
         const cursor = postalCode.selectionStart ?? postalCode.value.length;
         const digitsBeforeCursor = postalCode.value.slice(0, cursor).replace(/\D/g, '').length;
@@ -993,6 +1014,7 @@ $desde = $u['DataCriacao'] ? date('d/m/Y', strtotime($u['DataCriacao'])) : '';
         postalCode.setSelectionRange(nextCursor, nextCursor);
       };
 
+      // Atualiza os campos ao alterar o indicativo, o país, o telefone ou o código postal.
       countryCode.addEventListener('change', formatPhone);
       phone.addEventListener('input', formatPhoneAtCursor);
       country.addEventListener('change', () => {

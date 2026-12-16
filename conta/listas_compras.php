@@ -1,11 +1,13 @@
 <?php
 
+// Cria as tabelas das listas apenas uma vez por pedido, mantendo os itens ligados aos produtos.
 function listas_compras_preparar(PDO $pdo): void {
     static $preparada = false;
     if ($preparada) {
         return;
     }
 
+    // Guarda as listas pertencentes a cada utilizador.
     $pdo->exec(
         'CREATE TABLE IF NOT EXISTS ListaCompra (
             IDListaCompra INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
@@ -19,6 +21,7 @@ function listas_compras_preparar(PDO $pdo): void {
                 ON DELETE CASCADE ON UPDATE CASCADE
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4'
     );
+    // Regista os produtos e quantidades de cada lista, com relações em cascata.
     $pdo->exec(
         'CREATE TABLE IF NOT EXISTS ItemListaCompra (
             IDItemListaCompra INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
@@ -37,6 +40,7 @@ function listas_compras_preparar(PDO $pdo): void {
     $preparada = true;
 }
 
+// Devolve as listas do utilizador, começando pela que foi alterada mais recentemente.
 function listas_compras_do_utilizador(PDO $pdo, int $idUtilizador): array {
     $stmt = $pdo->prepare(
         'SELECT IDListaCompra, Nome

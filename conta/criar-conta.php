@@ -1,19 +1,21 @@
 <?php
+// Carrega a sessão, a ligação à base de dados e as funções comuns aos formulários.
 require __DIR__ . '/ligacao.php';
 
-// Se já tem sessão iniciada, não faz sentido registar
+// Evita a criação de outra conta quando já existe uma sessão autenticada.
 if (!empty($_SESSION['utilizador_id'])) {
     header('Location: ../index.php');
     exit;
 }
 
 $erros = [];
-$v = [ // valores para repor no formulário
+$v = [ // Valores não confidenciais que podem ser repostos no formulário em caso de erro.
     'nome' => '', 'username' => '', 'email' => '',
     'telemovel' => '', 'nif' => '', 'dataNascimento' => '',
 ];
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    // Confirma a origem do pedido e recolhe os campos antes de validar os dados.
     if (!csrf_valido()) {
         $erros[] = 'Pedido inválido. Atualize a página e tente novamente.';
     }
@@ -26,7 +28,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $v['nif']            = trim($_POST['nif'] ?? '');
     $v['dataNascimento'] = trim($_POST['dataNascimento'] ?? '');
 
-    // ---- Validações ----
+    // Verifica formato, tamanho e limites dos dados antes de consultar ou gravar a conta.
     if ($v['nome'] === '' || mb_strlen($v['nome']) > 100) {
         $erros[] = 'Indique um nome válido (máx. 100 caracteres).';
     }
@@ -60,7 +62,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
     }
 
-    // ---- Username / email já existem? ----
+    // Confirma que o nome de utilizador e o email ainda não pertencem a outra conta.
     if (!$erros) {
         $stmt = $pdo->prepare('SELECT Username, Email FROM Utilizador WHERE Username = ? OR Email = ?');
         $stmt->execute([$v['username'], $v['email']]);
@@ -71,7 +73,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $erros = array_unique($erros);
     }
 
-    // ---- Inserir ----
+    // Cria a conta e o respetivo carrinho numa única transação.
     if (!$erros) {
         $hash = password_hash($password, PASSWORD_DEFAULT);
 
@@ -96,7 +98,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
             $idUtilizador = (int) $pdo->lastInsertId();
 
-            // Carrinho (1 por utilizador)
+            // Cada conta começa com o seu próprio carrinho vazio.
             $stmt = $pdo->prepare('INSERT INTO Carrinho (IDUtilizador, DataCriacao, DataAlterado) VALUES (?, NOW(), NOW())');
             $stmt->execute([$idUtilizador]);
 
@@ -107,7 +109,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         } catch (PDOException $ex) {
             if ($pdo->inTransaction()) $pdo->rollBack();
 
-            // 23000 = violação de UNIQUE (corrida entre dois registos iguais)
+            // Trata conflitos de unicidade que possam surgir entre a validação e a gravação.
             if ($ex->getCode() === '23000') {
                 $erros[] = 'Username ou email já registado.';
             } else {
@@ -126,6 +128,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   <link rel="stylesheet" href="../css/criar-conta/criar-conta.css">
 </head>
 <body>
+  <!-- Cabeçalho comum da área de conta, com regresso à loja. -->
   <header class="account-header">
     <a class="brand" href="../index.php" aria-label="Cantinho - página inicial">
       <span class="brand-mark" aria-hidden="true">
@@ -136,6 +139,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     <a class="back-link" href="../index.php">Voltar à loja</a>
   </header>
 
+  <!-- Explica o registo e apresenta eventuais erros de validação junto ao formulário. -->
   <main class="account-main">
     <div class="intro">
       <p class="eyebrow">A sua conta Cantinho</p>
@@ -143,6 +147,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
       <p>Preencha os seus dados para se registar.</p>
     </div>
 
+    <!-- Recolhe os dados obrigatórios e opcionais necessários para criar a conta. -->
     <section class="account-card" id="criar-conta">
       <h2>Dados da conta</h2>
       <p>Os campos assinalados são obrigatórios.</p>

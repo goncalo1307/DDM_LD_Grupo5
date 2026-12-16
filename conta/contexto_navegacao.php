@@ -1,6 +1,8 @@
 <?php
 
 /**
+ * Reúne os dados de sessão e do carrinho usados na navegação da conta.
+ *
  * @return array{
  *     logado: bool,
  *     nomeUtilizador: string,
@@ -19,6 +21,7 @@ function contexto_navegacao(PDO $pdo): array
     $tipoUtilizador = (string) ($_SESSION['utilizador_tipo'] ?? 'cliente');
     $totalCarrinho = 0;
 
+    // Só consulta o carrinho quando existe um utilizador autenticado.
     if ($logado) {
         $stmt = $pdo->prepare(
             'SELECT COALESCE(SUM(ic.Quantidade), 0)
@@ -30,6 +33,7 @@ function contexto_navegacao(PDO $pdo): array
         $totalCarrinho = (int) $stmt->fetchColumn();
     }
 
+    // Devolve um conjunto uniforme, incluindo valores vazios para sessões anónimas.
     return [
         'logado' => $logado,
         'nomeUtilizador' => $nomeUtilizador,

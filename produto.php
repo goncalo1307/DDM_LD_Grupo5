@@ -1,4 +1,5 @@
 <?php
+// Carregar dependências da loja e validar o identificador recebido no URL.
 require __DIR__ . '/conta/ligacao.php';
 require_once __DIR__ . '/conta/contexto_navegacao.php';
 require __DIR__ . '/produto_imagens.php';
@@ -7,6 +8,7 @@ require __DIR__ . '/conta/listas_compras.php';
 $idProduto = filter_input(INPUT_GET, 'id', FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
 $produto = null;
 
+// Consultar apenas um produto ativo; os restantes dados são preparados para a página.
 if ($idProduto !== false && $idProduto !== null) {
     $stmt = $pdo->prepare(
         'SELECT IDProduto, SKU, Nome, Descricao, Marca, Preco, PrecoPromocional,
@@ -34,6 +36,7 @@ $feedbackCarrinho = $_SESSION['feedback_carrinho'] ?? null;
 unset($_SESSION['feedback_carrinho']);
 
 $imagensProduto = $produto ? produto_imagens((string) $produto['Nome']) : ['principal' => '', 'galeria' => []];
+// Preferir imagens guardadas na galeria e evitar duplicar a imagem do cartão ou do catálogo.
 $galeriaGuardada = $produto ? produto_galeria_listar($pdo, (int) $produto['IDProduto']) : [];
 $imagemCatalogo = $produto ? (string) ($produto['Imagem'] ?? '') : '';
 $galeriaGuardada = array_values(array_filter(
@@ -63,6 +66,7 @@ $titulo = $produto ? (string) $produto['Nome'] . ' | Cantinho Mercado' : 'Produt
 <body>
   <?php require __DIR__ . '/componentes/navbar.php'; ?>
 
+  <!-- Comunicar ao utilizador o resultado da última operação no carrinho. -->
   <?php if (is_array($feedbackCarrinho) && isset($feedbackCarrinho['mensagem'], $feedbackCarrinho['tipo'])): ?>
     <div class="cart-feedback <?= $feedbackCarrinho['tipo'] === 'ok' ? 'cart-feedback-ok' : 'cart-feedback-error' ?>"
          id="cartFeedback"
@@ -72,6 +76,7 @@ $titulo = $produto ? (string) $produto['Nome'] . ' | Cantinho Mercado' : 'Produt
   <?php endif; ?>
 
   <main class="product-detail-main">
+    <!-- Apresentar detalhes, disponibilidade, imagens e ações do produto selecionado. -->
     <?php if ($produto): ?>
       <?php
         $preco = (float) $produto['Preco'];
@@ -240,6 +245,7 @@ $titulo = $produto ? (string) $produto['Nome'] . ' | Cantinho Mercado' : 'Produt
   <?php require __DIR__ . '/componentes/footer.php'; ?>
 
   <script>
+    // Controlar a escolha de listas e sincronizar a quantidade do produto antes do envio.
     const listDialog = document.getElementById('lista-produto-dialog');
     const openListDialog = document.getElementById('abrir-lista-produto');
     const closeListDialog = document.getElementById('fechar-lista-produto');
@@ -276,6 +282,7 @@ $titulo = $produto ? (string) $produto['Nome'] . ' | Cantinho Mercado' : 'Produt
     }
 
     const cartFeedback = document.getElementById('cartFeedback');
+    // A mensagem do carrinho desaparece após alguns segundos; o menu fecha ao clicar fora.
     if (cartFeedback) {
       window.setTimeout(() => cartFeedback.remove(), 3000);
     }

@@ -6,7 +6,7 @@ require __DIR__ . '/listas_compras.php';
 require __DIR__ . '/agendamento_compras.php';
 $indicativosTelefone = require __DIR__ . '/indicativos.php';
 
-// Validar a sessão e carregar os dados necessários ao carrinho do cliente.
+// Valida a sessão e carrega os dados necessários às operações do cliente.
 if (empty($_SESSION['utilizador_id'])) {
     header('Location: conta.php?motivo=carrinho');
     exit;
@@ -71,6 +71,7 @@ $moradaCheckoutSelecionada = $moradaPredefinida !== '' ? $moradaPredefinida : 'n
 $errosCheckout = [];
 $encomendaCriada = null;
 
+// Recupera a encomenda recém-criada apenas quando pertence ao utilizador autenticado.
 $referenciaEncomenda = $_GET['encomenda'] ?? '';
 if (is_string($referenciaEncomenda) && $referenciaEncomenda !== '') {
     $stmt = $pdo->prepare(
@@ -82,8 +83,9 @@ if (is_string($referenciaEncomenda) && $referenciaEncomenda !== '') {
     $encomendaCriada = $stmt->fetch() ?: null;
 }
 
-// Processar alterações ao carrinho, listas de compras e checkout.
+// Processa alterações ao carrinho, às listas de compras e à finalização da encomenda.
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    // Confirma o token e identifica a página de origem para poder devolver o utilizador ao contexto.
     if (!csrf_valido()) {
         http_response_code(400);
         $erro = 'Pedido inválido. Atualize a página e tente novamente.';
@@ -121,6 +123,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $stmt->execute([$idUtilizador]);
         $idCarrinho = (int) ($stmt->fetchColumn() ?: 0);
 
+        // Guarda o produto numa lista selecionada ou cria uma lista nova para o efeito.
         if ($acao === 'adicionar_lista') {
             $idProduto = filter_input(INPUT_POST, 'id_produto', FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
             $quantidade = filter_input(INPUT_POST, 'quantidade', FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => 99]]);
@@ -194,6 +197,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 }
             }
         } elseif ($acao === 'adicionar') {
+            // Acrescenta o produto ao carrinho e, opcionalmente, à lista escolhida.
             $idProduto = filter_input(INPUT_POST, 'id_produto', FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
             $quantidade = filter_input(INPUT_POST, 'quantidade', FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => 99]]);
             $quantidadeAdicionada = 0;
@@ -281,6 +285,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 }
             }
         } elseif ($acao === 'carregar_lista') {
+            // Valida todos os artigos da lista antes de os juntar ao carrinho.
             $idLista = filter_input(INPUT_POST, 'id_lista', FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
             if (!$idLista) {
                 $erro = 'Selecione uma lista válida.';
@@ -359,6 +364,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 }
             }
         } elseif ($acao === 'atualizar_item_lista') {
+            // Atualiza ou remove artigos de uma lista, sempre dentro da conta autenticada.
             $idItemLista = filter_input(INPUT_POST, 'id_item_lista', FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
             $idLista = filter_input(INPUT_POST, 'id_lista', FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
             $quantidade = filter_input(INPUT_POST, 'quantidade', FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => 99]]);
@@ -404,6 +410,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 }
             }
         } elseif ($acao === 'eliminar_lista') {
+            // Impede a remoção de listas ainda associadas a agendamentos ativos.
             $idLista = filter_input(INPUT_POST, 'id_lista', FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
             if (!$idLista) {
                 $erro = 'Lista inválida.';
@@ -427,6 +434,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 }
             }
         } elseif ($acao === 'atualizar') {
+            // Valida a quantidade e o stock antes de alterar um artigo do carrinho.
             $idItem = filter_input(INPUT_POST, 'id_item', FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
             $quantidade = filter_input(INPUT_POST, 'quantidade', FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => 99]]);
 
@@ -455,6 +463,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 }
             }
         } elseif ($acao === 'remover') {
+            // Remove o artigo indicado do carrinho do utilizador.
             $idItem = filter_input(INPUT_POST, 'id_item', FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
 
             if (!$idCarrinho || !$idItem) {
@@ -464,6 +473,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     ->execute([$idItem, $idCarrinho]);
             }
         } elseif ($acao === 'checkout') {
+            // Valida a morada, o contacto, o pagamento e o stock antes de criar a encomenda.
             $nomeListaCheckout = isset($_POST['nome_lista_compra']) && is_string($_POST['nome_lista_compra'])
                 ? trim($_POST['nome_lista_compra'])
                 : '';
@@ -503,6 +513,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 ? $_POST['metodo_pagamento']
                 : '';
 
+            // Reutiliza a morada guardada ou valida e normaliza os dados introduzidos.
             $telefoneParaEncomenda = null;
             if ($moradaSelecionadaCheckout !== null) {
                 $checkout['nome'] = $moradaSelecionadaCheckout['NomeDestinatario'];
@@ -594,6 +605,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $errosCheckout[] = 'O carrinho está vazio.';
             }
 
+            // Reconfirma os preços e o stock dentro da transação do checkout.
             $stmt = $pdo->prepare(
                 'SELECT ic.Quantidade, p.IDProduto, p.SKU, p.Nome, p.Preco, p.PrecoPromocional,
                         p.TaxaIVA, p.StockQuantidade, p.Ativo
@@ -626,6 +638,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
             unset($itemCheckout);
 
+            // Grava a encomenda, os seus artigos e movimentos de stock apenas sem erros.
             if (!$errosCheckout) {
                 $custoEnvioCheckout = $subtotalCheckout > 35 ? 0.0 : 3.99;
                 $totalCheckout = round($subtotalCheckout + $custoEnvioCheckout, 2);
@@ -798,7 +811,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
-// Carregar o estado atualizado do carrinho e calcular os totais.
+// Recarrega o carrinho e as listas para apresentar quantidades, disponibilidade e totais.
 $stmt = $pdo->prepare('SELECT IDCarrinho FROM Carrinho WHERE IDUtilizador = ? ORDER BY IDCarrinho DESC LIMIT 1');
 $stmt->execute([$idUtilizador]);
 $idCarrinho = (int) ($stmt->fetchColumn() ?: 0);
@@ -854,6 +867,7 @@ if ($idCarrinho) {
 $totalQuantidade = 0;
 $subtotal = 0.0;
 $carrinhoCheckoutValido = (bool) $itens;
+// Calcula os preços atuais e determina se o checkout pode avançar.
 foreach ($itens as &$item) {
     $preco = (float) $item['Preco'];
     $precoPromocional = (float) ($item['PrecoPromocional'] ?? 0);
@@ -883,7 +897,7 @@ $listaCompraFlash = $_SESSION['lista_compra_flash'] ?? '';
 unset($_SESSION['lista_compra_flash']);
 ?>
 <!DOCTYPE html>
-<!-- Apresentar listas, artigos do carrinho e resumo do checkout. -->
+<!-- Estrutura a página de listas, artigos do carrinho e finalização da encomenda. -->
 <html lang="pt-PT">
 <head>
   <meta charset="UTF-8">
@@ -892,6 +906,7 @@ unset($_SESSION['lista_compra_flash']);
   <link rel="stylesheet" href="../css/carrinho/carrinho.css?v=checkout-radio-20261029">
 </head>
 <body>
+  <!-- Cabeçalho com ligações para continuar as compras ou voltar à loja. -->
   <header class="account-header">
     <a class="brand" href="../index.php" aria-label="Cantinho - página inicial">
       <span class="brand-mark" aria-hidden="true">
@@ -902,6 +917,7 @@ unset($_SESSION['lista_compra_flash']);
     <a class="back-link" href="../index.php">Continuar a comprar</a>
   </header>
 
+  <!-- Área principal do carrinho, com mensagens, listas, artigos e checkout. -->
   <main class="account-main cart-main">
     <div class="intro perfil-top">
       <div>
@@ -935,6 +951,7 @@ unset($_SESSION['lista_compra_flash']);
       </div>
     <?php endif; ?>
 
+    <!-- Permite consultar, atualizar, carregar ou eliminar listas de compras guardadas. -->
     <section class="account-card shopping-lists" aria-labelledby="shopping-lists-title">
       <h2 id="shopping-lists-title">As minhas listas predefinidas</h2>
       <p>Guarde compras habituais e volte a adicioná-las ao carrinho quando precisar.</p>
@@ -962,6 +979,7 @@ unset($_SESSION['lista_compra_flash']);
                         <span class="cart-stock-warning">Indisponível</span>
                       <?php endif; ?>
                       <div class="shopping-list-item-actions">
+                        <!-- Cada formulário altera a quantidade ou remove um artigo desta lista. -->
                         <form method="post" action="carrinho.php">
                           <?= csrf_input() ?>
                           <input type="hidden" name="acao" value="atualizar_item_lista">
@@ -986,6 +1004,7 @@ unset($_SESSION['lista_compra_flash']);
               <?php else: ?>
                 <p class="shopping-list-empty">Ainda sem produtos. Escolha uma lista no formulário ao adicionar um produto ao carrinho.</p>
               <?php endif; ?>
+              <!-- Disponibiliza ações ao nível da lista, sem misturá-las com os artigos. -->
               <div class="shopping-list-actions">
                 <form method="post" action="carrinho.php">
                   <?= csrf_input() ?>
@@ -1009,6 +1028,7 @@ unset($_SESSION['lista_compra_flash']);
     </section>
 
     <?php if (!$itens): ?>
+      <!-- Apresenta uma chamada à loja quando não existem artigos no carrinho. -->
       <section class="account-card cart-empty">
         <h2>O seu carrinho está vazio</h2>
         <p>Adicione os seus produtos favoritos e eles ficam guardados na sua conta, mesmo depois de terminar sessão.</p>
@@ -1016,6 +1036,7 @@ unset($_SESSION['lista_compra_flash']);
       </section>
     <?php else: ?>
       <div class="cart-layout">
+        <!-- Lista artigos, stock e formulários para alterar quantidades ou remover produtos. -->
         <section class="account-card cart-card" aria-label="Artigos no carrinho">
           <?php foreach ($itens as $item): ?>
             <?php
@@ -1067,6 +1088,7 @@ unset($_SESSION['lista_compra_flash']);
           <?php endforeach; ?>
         </section>
 
+        <!-- Resume valores, avisos de limite e acesso ao formulário de checkout. -->
         <aside class="account-card cart-summary">
           <h2>Resumo</h2>
           <p><span>Subtotal</span><strong><?= number_format($subtotal, 2, ',', '.') ?> €</strong></p>
@@ -1102,6 +1124,7 @@ unset($_SESSION['lista_compra_flash']);
       </div>
 
       <?php if ($carrinhoCheckoutValido): ?>
+        <!-- Recolhe morada, contacto e pagamento para registar a encomenda. -->
         <section class="account-card checkout-card" id="checkout">
           <h2>Finalizar encomenda</h2>
           <p>Indique a morada de entrega e o método de pagamento pretendido.</p>
@@ -1244,6 +1267,7 @@ unset($_SESSION['lista_compra_flash']);
     <?php endif; ?>
   </main>
   <script>
+    // Formata e valida contactos e códigos postais e alterna entre morada guardada e manual.
     (() => {
       const countryCode = document.getElementById('checkout-indicativo');
       const phone = document.getElementById('checkout-telemovel');
@@ -1252,6 +1276,7 @@ unset($_SESSION['lista_compra_flash']);
       const addressOptions = document.querySelectorAll('input[name="morada_guardada"]');
       if (!countryCode || !phone || !country) return;
 
+      // Normaliza os nomes dos países e divide os algarismos segundo o indicativo.
       const normalizeCountry = (value) => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase();
       const formatDigits = (digits, groups) => {
         const parts = [];
@@ -1265,6 +1290,7 @@ unset($_SESSION['lista_compra_flash']);
         return parts.join(' ');
       };
 
+      // Mantém a apresentação e a validade do número sincronizadas com o indicativo.
       const formatPhone = () => {
         const selected = countryCode.selectedOptions[0];
         const digits = phone.value.replace(/\D/g, '').slice(0, Number(selected.dataset.max));
@@ -1281,6 +1307,7 @@ unset($_SESSION['lista_compra_flash']);
           : '');
       };
 
+      // Preserva a posição do cursor enquanto os espaços de formatação são atualizados.
       const formatPhoneAtCursor = () => {
         const cursor = phone.selectionStart ?? phone.value.length;
         const digitsBeforeCursor = phone.value.slice(0, cursor).replace(/\D/g, '').length;
@@ -1299,6 +1326,7 @@ unset($_SESSION['lista_compra_flash']);
         validatePhone();
       };
 
+      // Aplica máscaras simples aos campos de código postal e NIF sem perder o cursor.
       const applyMask = (input, formatter, maxDigits) => {
         input.addEventListener('input', () => {
           const cursor = input.selectionStart ?? input.value.length;
@@ -1318,6 +1346,7 @@ unset($_SESSION['lista_compra_flash']);
         input.value = formatter(input.value.replace(/\D/g, '').slice(0, maxDigits));
       };
 
+      // Liga os campos aos respetivos eventos e aplica os formatos iniciais.
       countryCode.addEventListener('change', () => {
         formatPhone();
         validatePhone();

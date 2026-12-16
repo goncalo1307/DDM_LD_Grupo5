@@ -1,4 +1,5 @@
 <?php
+// Detectar a página atual para ativar o comportamento de pesquisa adequado.
 $paginaPesquisa = basename($_SERVER['SCRIPT_NAME'] ?? '') === 'pesquisa.php';
 $classePesquisa = $paginaPesquisa ? '' : ' search-to-page';
 $valorPesquisa = $paginaPesquisa && isset($_GET['q']) && is_string($_GET['q'])
@@ -6,6 +7,7 @@ $valorPesquisa = $paginaPesquisa && isset($_GET['q']) && is_string($_GET['q'])
     : '';
 ?>
 <header>
+  <!-- Reunir marca, navegação principal, pesquisa e atalhos da conta. -->
   <div class="header-inner">
     <button class="icon-button mobile-menu" id="menuButton" aria-label="Abrir menu" aria-expanded="false">
       <svg class="svg" viewBox="0 0 24 24">
@@ -34,6 +36,7 @@ $valorPesquisa = $paginaPesquisa && isset($_GET['q']) && is_string($_GET['q'])
     </form>
 
     <?php if ($contextoNavegacao['logado']): ?>
+      <!-- O menu da conta mostra opções diferentes para clientes e funcionários. -->
       <details class="user-menu account-button" id="userMenu">
         <summary class="icon-button" aria-label="Menu da conta de <?= e($contextoNavegacao['nomeUtilizador']) ?>">
           <span class="avatar"><?= e($contextoNavegacao['inicial']) ?></span>
@@ -89,6 +92,7 @@ $valorPesquisa = $paginaPesquisa && isset($_GET['q']) && is_string($_GET['q'])
       <a class="admin-access-button" href="admin.php">Encomendas</a>
     <?php endif; ?>
   </div>
+  <!-- Versão compacta da navegação e da pesquisa para ecrãs pequenos. -->
   <nav class="mobile-nav" id="mobileNav">
     <a href="index.php#ofertas">Ofertas</a>
     <a href="index.php#categorias">Produtos</a>
